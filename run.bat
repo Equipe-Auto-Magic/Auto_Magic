@@ -1,13 +1,20 @@
 @echo off
 cd /d "%~dp0"
 
-where uv >nul 2>nul
+where python >nul 2>nul
 if errorlevel 1 (
-    echo uv nao foi encontrado. Instale-o seguindo:
-    echo https://docs.astral.sh/uv/getting-started/installation/
+    echo Python nao foi encontrado no PATH.
     pause
     exit /b 1
 )
 
-uv run main.py
+python -c "import pygame" >nul 2>nul
+if errorlevel 1 (
+    echo Pygame-CE nao foi encontrado. Instale-o com:
+    echo python -m pip install pygame-ce
+    pause
+    exit /b 1
+)
+
+python main.py
 if errorlevel 1 pause

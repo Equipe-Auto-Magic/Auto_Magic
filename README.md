@@ -67,33 +67,33 @@ segundo os parâmetros de suas classes.
 
 ## Executar
 
-Requer [uv](https://docs.astral.sh/uv/getting-started/installation/), que precisa
-ser instalado uma vez em cada máquina. No Windows, é possível instalá-lo pelo
-PowerShell com:
+Requer Python 3.10 ou superior e apenas uma dependência externa: o
+[Pygame-CE](https://pypi.org/project/pygame-ce/). O pacote se instala como
+`pygame-ce`, mas é importado no código como `pygame`.
 
-```powershell
-winget install --id astral-sh.uv -e
-```
-
-Após a instalação, feche e reabra o terminal. O projeto usa Python 3.12, definido
-em `.python-version`; se essa versão não estiver instalada, o `uv` pode baixá-la.
-Ao sincronizar o projeto, o `uv` cria o ambiente virtual local `.venv` e instala
-nele o Pygame-CE e as dependências registradas em `uv.lock`. Esse ambiente não é
-versionado pelo Git.
+É recomendado usar um ambiente virtual para manter a instalação isolada:
 
 ```bash
-uv sync
-uv run main.py
+python -m venv .venv
 ```
 
-Também é possível executar `uv run main.py` diretamente: ele sincroniza o
-ambiente automaticamente quando necessário. No Windows, `run.bat` executa esse
-comando; se o `uv` não estiver instalado, informa como instalá-lo. Para executar
-os testes:
+Ative o ambiente (`.venv\Scripts\activate` no Windows ou
+`source .venv/bin/activate` no Linux/macOS), instale o Pygame-CE e inicie o jogo:
 
 ```bash
-uv run python -m unittest discover -s tests -v
+python -m pip install pygame-ce
+python main.py
 ```
+
+No Windows, `run.bat` inicia o jogo usando o Python e o Pygame-CE já instalados.
+Para executar os testes:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+O `uv` é opcional; `uv.lock` só é necessário para quem preferir usá-lo para
+sincronizar o ambiente.
 
 ## Estrutura do projeto
 
@@ -102,7 +102,6 @@ uv run python -m unittest discover -s tests -v
 ├── main.py
 ├── pyproject.toml
 ├── uv.lock
-├── .python-version
 ├── run.bat
 ├── assets/
 │   └── images/
