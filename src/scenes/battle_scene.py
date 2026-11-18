@@ -3,17 +3,13 @@ from typing import Optional
 
 import pygame
 from src import config
+from src.characters import create_character
 from src.entity import (
-    Entity,
-    TransformComponent,
-    HealthComponent,
-    MovementComponent,
+    AreaAttackComponent,
     CombatComponent,
+    Entity,
     TargetingComponent,
     SpriteComponent,
-    RenderComponent,
-    Warrior,
-    Mage
 )
 from src.scenes.base_scene import BaseScene
 from src.events import DamageEvent, Observador, gerenciador_eventos, BuffDeFuria
@@ -74,32 +70,8 @@ class BattleScene(BaseScene, Observador):
         gerenciador_eventos.inscrever("dano_recebido", self)
 
         # 1. Aliados são criados uma ÚNICA vez no início da batalha usando o Padrão de Componentes
-        self.hero = Entity(name="Herói", team="aliado")
-        self.hero.add_component(TransformComponent(x=hero_x, y=ground_y, width=100, height=140))
-        self.hero.add_component(HealthComponent(max_hp=240))
-        self.hero.add_component(MovementComponent(speed=config.WARRIOR_SPEED, default_direction=1.0))
-        self.hero.add_component(CombatComponent(dano=18, alcance=config.WARRIOR_ATTACK_RANGE, cooldown=config.ATTACK_COOLDOWN_DEFAULT))
-        self.hero.add_component(TargetingComponent())
-        self.hero.add_component(SpriteComponent(
-            width=100,
-            height=140,
-            color=config.COLOR_HERO,
-            shadow_color=config.COLOR_HERO_SHADOW,
-            sprite_sheet_path=config.DUELIST_SPRITE_PATH,
-            frame_size=config.DUELIST_FRAME_SIZE,
-            animations=config.DUELIST_ANIMATIONS,
-            animation_rects=config.DUELIST_ANIMATION_RECTS,
-            animation_fps=config.DUELIST_ANIMATION_FPS,
-            sprite_faces_right=config.DUELIST_SPRITE_FACES_RIGHT,
-        ))
-
-        self.mage = Entity(name="Mago", team="aliado")
-        self.mage.add_component(TransformComponent(x=mage_x, y=ground_y, width=100, height=140))
-        self.mage.add_component(HealthComponent(max_hp=80))
-        self.mage.add_component(MovementComponent(speed=config.MAGE_SPEED, default_direction=1.0))
-        self.mage.add_component(CombatComponent(dano=12, alcance=config.MAGE_ATTACK_RANGE, cooldown=2.0))
-        self.mage.add_component(TargetingComponent())
-        self.mage.add_component(SpriteComponent(width=100, height=140, color=config.COLOR_MAGE, shadow_color=config.COLOR_MAGE_SHADOW))
+        self.hero = create_character("duelist", x=hero_x, y=ground_y)
+        self.mage = create_character("mage", x=mage_x, y=ground_y)
 
         self.time_aliados.append(self.hero)
         self.time_aliados.append(self.mage)
@@ -152,7 +124,11 @@ class BattleScene(BaseScene, Observador):
                     time_left=config.RALLY_WINDOW_SECONDS,
                 )
             )
-        elif dados.attacker.team == "aliado" and dados.target.team == "inimigo":
+        elif (
+            dados.critical_eligible
+            and dados.attacker.team == "aliado"
+            and dados.target.team == "inimigo"
+        ):
             self.critical_opportunities.append(
                 CriticalOpportunity(
                     attacker=dados.attacker,
@@ -371,6 +347,58 @@ class BattleScene(BaseScene, Observador):
         rect = label.get_rect(center=(config.SCREEN_WIDTH // 2, 100))
         surface.blit(label, rect)
 
+    def _resolve_attack(self, attacker: Entity, primary_target: Entity) -> None:
+        attack_targets = [(primary_target, attacker.attack_damage, True)]
+        area_attack = attacker.get_component(AreaAttackComponent)
+        targeting = attacker.get_component(TargetingComponent)
+        if area_attack and targeting:
+            radius_squared = area_attack.radius ** 2
+            secondary_damage = int(
+                attacker.attack_damage * area_attack.secondary_damage_ratio
+            )
+            if secondary_damage > 0:
+                for target in targeting.opponent_team:
+                    if target is primary_target or not target.is_alive():
+                        continue
+                    dx = target.rect.centerx - primary_target.rect.centerx
+                    dy = target.rect.centery - primary_target.rect.centery
+                    if dx * dx + dy * dy <= radius_squared:
+                        attack_targets.append((target, secondary_damage, False))
+
+        combat = attacker.get_component(CombatComponent)
+        is_ranged = combat.attack_range > 100 if combat else False
+        icon = "[MAGIA]" if is_ranged else "[GOLPE]"
+        color = config.COLOR_MAGE if is_ranged else config.COLOR_HP_LOW
+
+        for target, damage, critical_eligible in attack_targets:
+            damage_dealt = target.take_damage(
+                damage,
+                attacker=attacker,
+                critical_eligible=critical_eligible,
+            )
+            if damage_dealt <= 0:
+                continue
+
+            try:
+                print(f"{icon} [COMBATE] {attacker.name} causou {damage_dealt} de dano! "
+                      f"(HP {target.name}: {target.current_hp}/{target.max_hp})")
+            except UnicodeEncodeError:
+                pass
+
+            offset_x = 50 if is_ranged else 30
+            offset_y = -30 if is_ranged else -10
+            self.floating_texts.append(
+                FloatingText(
+                    f"-{damage_dealt}",
+                    int(target.x) + offset_x,
+                    int(target.y) + offset_y,
+                    color,
+                )
+            )
+
+        attacker.reset_cooldown()
+        attacker.trigger_attack_feedback()
+
     def update(self, dt: float):
         # Atualiza textos flutuantes
         for ft in self.floating_texts[:]:
@@ -405,31 +433,7 @@ class BattleScene(BaseScene, Observador):
         # --- LOOP DE COMBATE AUTÔNOMO ENTRE TIMES ---
         for attacker in self.todas_entidades():
             if attacker.can_attack() and attacker.target is not None and attacker.target.is_alive():
-                target = attacker.target
-                target.take_damage(attacker.attack_damage, attacker=attacker)
-                attacker.reset_cooldown()
-                attacker.trigger_attack_feedback()
-
-                combat = attacker.get_component(CombatComponent)
-                is_ranged = combat.attack_range > 100 if combat else ("Mago" in attacker.name or "Feiticeiro" in attacker.name or "Invocador" in attacker.name)
-                icon = "[MAGIA]" if is_ranged else "[GOLPE]"
-                color = config.COLOR_MAGE if is_ranged else config.COLOR_HP_LOW
-
-                try:
-                    print(f"{icon} [COMBATE] {attacker.name} causou {attacker.attack_damage} de dano! "
-                          f"(HP {target.name}: {target.current_hp}/{target.max_hp})")
-                except UnicodeEncodeError:
-                    pass
-
-                # Texto flutuante posicionado dinamicamente sobre o alvo
-                offset_x = 50 if is_ranged else 30
-                offset_y = -30 if is_ranged else -10
-                self.floating_texts.append(
-                    FloatingText(f"-{attacker.attack_damage}",
-                                 int(target.x) + offset_x,
-                                 int(target.y) + offset_y,
-                                 color)
-                )
+                self._resolve_attack(attacker, attacker.target)
 
     def draw(self, surface: pygame.Surface):
         # Fundo da Cena

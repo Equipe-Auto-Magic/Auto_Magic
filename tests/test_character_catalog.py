@@ -1,0 +1,126 @@
+import unittest
+from types import SimpleNamespace
+
+from src.characters import CHARACTER_PROFILES, create_character
+from src.entity import (
+    AreaAttackComponent,
+    CombatComponent,
+    Entity,
+    HealthComponent,
+    MovementComponent,
+    SpriteComponent,
+    TargetingComponent,
+    TransformComponent,
+)
+from src.events import gerenciador_eventos
+from src.scenes.battle_scene import BattleScene
+from src.stage_manager import StageState
+
+
+def make_enemy(name, x, y=100, hp=100):
+    enemy = Entity(name=name, team="inimigo")
+    enemy.add_component(TransformComponent(x=x, y=y))
+    enemy.add_component(HealthComponent(max_hp=hp))
+    enemy.add_component(TargetingComponent())
+    return enemy
+
+
+def make_test_scene():
+    scene = BattleScene.__new__(BattleScene)
+    scene.stage_manager = SimpleNamespace(state=StageState.COMBATE)
+    scene.rally_opportunities = []
+    scene.critical_opportunities = []
+    scene.critical_cooldown_timer = 0.0
+    scene.floating_texts = []
+    return scene
+
+
+class CharacterCatalogTests(unittest.TestCase):
+    def test_profiles_create_allies_with_approved_stats_and_assets(self):
+        expected = {
+            "duelist": (240, 18, 1.5, 120, 45),
+            "hunter": (120, 9, 1.0, 110, 300),
+            "mage": (80, 12, 2.0, 90, 350),
+        }
+
+        for identifier, stats in expected.items():
+            with self.subTest(identifier=identifier):
+                character = create_character(identifier, x=100, y=200)
+                combat = character.get_component(CombatComponent)
+                movement = character.get_component(MovementComponent)
+                sprite = character.get_component(SpriteComponent)
+
+                self.assertEqual(character.max_hp, stats[0])
+                self.assertEqual(character.attack_damage, stats[1])
+                self.assertEqual(combat.cooldown, stats[2])
+                self.assertEqual(movement.speed, stats[3])
+                self.assertEqual(combat.attack_range, stats[4])
+                self.assertIn("idle", sprite.animations)
+                self.assertEqual(character.name, CHARACTER_PROFILES[identifier].display_name)
+                self.assertEqual(CHARACTER_PROFILES[identifier].identifier, identifier)
+                self.assertTrue(CHARACTER_PROFILES[identifier].role)
+
+    def test_only_mage_has_area_attack_component(self):
+        duelist = create_character("duelist", x=0, y=0)
+        hunter = create_character("hunter", x=0, y=0)
+        mage = create_character("mage", x=0, y=0)
+
+        self.assertIsNone(duelist.get_component(AreaAttackComponent))
+        self.assertIsNone(hunter.get_component(AreaAttackComponent))
+        area_attack = mage.get_component(AreaAttackComponent)
+        self.assertEqual(area_attack.radius, 135)
+        self.assertEqual(area_attack.secondary_damage_ratio, 0.5)
+
+    def test_unknown_profile_fails_explicitly(self):
+        with self.assertRaisesRegex(ValueError, "Perfil de personagem desconhecido"):
+            create_character("unknown", x=0, y=0)
+
+
+class CharacterAttackTests(unittest.TestCase):
+    def test_mage_area_hits_nearby_enemies_without_splash_criticals(self):
+        scene = make_test_scene()
+        mage = create_character("mage", x=0, y=100)
+        primary = make_enemy("Primary", x=250)
+        nearby = make_enemy("Nearby", x=370)
+        outside_radius = make_enemy("Outside", x=420)
+        ally = Entity(name="Ally", team="aliado")
+        ally.add_component(TransformComponent(x=370, y=100))
+        ally.add_component(HealthComponent(max_hp=100))
+        enemies = [primary, nearby, outside_radius]
+        mage.get_component(TargetingComponent).set_opponent_team(enemies)
+        scene.time_aliados = [mage, ally]
+        scene.time_inimigos = enemies
+
+        gerenciador_eventos.inscrever("dano_recebido", scene)
+        try:
+            scene._resolve_attack(mage, primary)
+        finally:
+            gerenciador_eventos.desinscrever("dano_recebido", scene)
+
+        self.assertEqual(primary.current_hp, 88)
+        self.assertEqual(nearby.current_hp, 94)
+        self.assertEqual(outside_radius.current_hp, 100)
+        self.assertEqual(ally.current_hp, 100)
+        self.assertEqual(len(scene.critical_opportunities), 1)
+        self.assertIs(scene.critical_opportunities[0].enemy, primary)
+
+        scene._try_critical(nearby)
+        self.assertEqual(nearby.current_hp, 94)
+        scene._try_critical(primary)
+        self.assertEqual(primary.current_hp, 85)
+
+    def test_hunter_attack_damages_only_its_primary_target(self):
+        scene = make_test_scene()
+        hunter = create_character("hunter", x=0, y=100)
+        primary = make_enemy("Primary", x=250)
+        other = make_enemy("Other", x=300)
+        hunter.get_component(TargetingComponent).set_opponent_team([primary, other])
+
+        scene._resolve_attack(hunter, primary)
+
+        self.assertEqual(primary.current_hp, 91)
+        self.assertEqual(other.current_hp, 100)
+
+
+if __name__ == "__main__":
+    unittest.main()

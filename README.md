@@ -18,13 +18,13 @@ até o alcance de ataque e lutam automaticamente. O jogador acompanha a vida, a
 recarga e os estados dos combatentes, e ajusta a formação antes do próximo encontro.
 
 O elenco poderá crescer com classes de estilos diferentes — como Duelist, Hunter e
-Mage — para formar equipes pequenas de dois ou três personagens. O MVP atual é mais
-enxuto: usa um Herói e um Mago fixos, sem seleção de elenco ou tela de preparação.
+Mage — para formar equipes pequenas de dois ou três personagens. O MVP atual usa
+Duelist e Mage fixos, sem seleção de elenco ou tela de preparação.
 
 ## Estado atual do MVP
 
 - Menu principal com os botões **Jogar** e **Sair**.
-- Combate automático entre dois aliados fixos e os inimigos de cada sala.
+- Combate automático entre Duelist e Mage, fixos, e os inimigos de cada sala.
 - Inimigos corpo a corpo e de longo alcance podem priorizar a linha de frente, a
   retaguarda ou o aliado com menor proporção de vida.
 - Rally: após um aliado receber dano, clique nele em até um segundo para recuperar
@@ -35,8 +35,12 @@ enxuto: usa um Herói e um Mago fixos, sem seleção de elenco ou tela de prepar
   segundos entre Criticals.
 - Indicadores de vida, dano, recarga e estado, além de números flutuantes de dano e
   feedback visual para ataque, dano e derrota.
-- O guerreiro usa a coleção de sprites `PC - Duelist.png`, com animações de parado,
-  caminhada, ataque, dano e morte; os demais combatentes ainda usam formas coloridas.
+- O Duelist usa o sprite `PC - Duelist.png`, com animações de parado, caminhada,
+  ataque, dano e morte. O Mage usa um quadro de `PC - Mage.png`; os inimigos ainda
+  usam formas coloridas. Hunter tem perfil e asset cadastrados, mas ainda não
+  participa das batalhas.
+- O ataque do Mage causa 12 de dano ao alvo principal e 6 aos inimigos a até
+  135 px dele; somente o alvo principal pode receber Critical.
 - Cada sala tem três inimigos, combinando combatentes corpo a corpo e de longo
   alcance.
 - Duas fases com duas salas cada: Floresta Sombria e Santuário Oculto.
@@ -47,7 +51,7 @@ enxuto: usa um Herói e um Mago fixos, sem seleção de elenco ou tela de prepar
 - `Esc` durante a batalha retorna imediatamente ao menu.
 
 O MVP ainda não tem seleção de heróis, preparação tática, pausa, revanche por botão,
-pontuação, salvamento, áudio ou sprites para o mago e os inimigos. A história, a
+pontuação, salvamento, áudio ou sprites para os inimigos. A história, a
 preparação de equipe e as melhorias visuais e sonoras fazem parte da direção
 planejada, não do fluxo jogável atual.
 
@@ -104,6 +108,8 @@ python -m unittest discover -s tests -v
 ├── docs/
 │   ├── componentes/
 │   │   └── Componentes.md
+│   ├── sdd/
+│   │   └── Auto_Magic_SDD.md
 │   ├── arquitetura/
 │   │   ├── diagrama_arquitetura.puml
 │   │   └── diagrama_fluxo_eventos.puml
@@ -113,6 +119,7 @@ python -m unittest discover -s tests -v
 │   └── sgdd/
 │       └── SGDD_Auto_Magic.md
 └── src/
+    ├── characters.py
     ├── config.py
     ├── entity.py
     ├── events.py
@@ -126,12 +133,14 @@ python -m unittest discover -s tests -v
 ```
 
 - [SGDD — Auto Magic](docs/sgdd/SGDD_Auto_Magic.md): visão e fluxo planejado do jogo.
+- [SDD — Auto Magic](docs/sdd/Auto_Magic_SDD.md): especificação incremental de seleção de equipe e evolução tática.
 - [Componentes do jogo](docs/componentes/Componentes.md): responsabilidades dos componentes e sua interação no combate.
 - [Diagrama UML de classes](docs/arquitetura/diagrama_arquitetura.puml): estrutura do jogo, cenas, entidades, componentes e progressão.
 - [Diagrama UML de eventos](docs/arquitetura/diagrama_fluxo_eventos.puml): sequência do dano, eventos Observer e reações manuais.
 - [Entidades do jogo](docs/entidades/Entidades.md): perfis, comportamento e inimigos do MVP.
 - [Apresentação das entidades](docs/entidades/Apresentacao_Entidades_Auto_Magic.pdf): visão visual dos combatentes e de seu ciclo de comportamento.
 - `src/stage_data.py`: configuração das fases, salas e inimigos.
+- `src/characters.py`: perfis de combate e fábrica dos aliados.
 - `src/entity.py`: entidades e componentes de vida, movimento, combate e apresentação.
 - `src/stage_manager.py`: progressão entre salas, fases e resultados.
 - `src/events.py`: eventos do jogo e habilidade passiva de fúria.

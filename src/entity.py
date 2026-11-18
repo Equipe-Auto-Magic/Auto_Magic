@@ -226,10 +226,24 @@ class Entity:
         health = self.get_component(HealthComponent)
         return health.is_alive() if health else False
 
-    def take_damage(self, amount: int, attacker: Optional['Entity'] = None) -> int:
+    def take_damage(
+        self,
+        amount: int,
+        attacker: Optional['Entity'] = None,
+        *,
+        critical_eligible: bool = True,
+    ) -> int:
         """Aplica dano e retorna a quantidade efetivamente removida da vida."""
         health = self.get_component(HealthComponent)
-        damage_taken = health.take_damage(amount, attacker) if health else 0
+        damage_taken = (
+            health.take_damage(
+                amount,
+                attacker,
+                critical_eligible=critical_eligible,
+            )
+            if health
+            else 0
+        )
         sprite = self.get_component(SpriteComponent)
         if sprite and damage_taken > 0:
             sprite.trigger_damage_flash()
@@ -329,7 +343,13 @@ class HealthComponent(Component):
     def is_alive(self) -> bool:
         return self.current_hp > 0 and self.state != EntityState.MORTO
 
-    def take_damage(self, amount: int, attacker: Optional[Entity] = None) -> int:
+    def take_damage(
+        self,
+        amount: int,
+        attacker: Optional[Entity] = None,
+        *,
+        critical_eligible: bool = True,
+    ) -> int:
         if not self.is_alive():
             return 0
 
@@ -339,7 +359,12 @@ class HealthComponent(Component):
             from src.events import DamageEvent
             gerenciador_eventos.notificar(
                 "dano_recebido",
-                DamageEvent(target=self.entity, attacker=attacker, amount=damage_taken),
+                DamageEvent(
+                    target=self.entity,
+                    attacker=attacker,
+                    amount=damage_taken,
+                    critical_eligible=critical_eligible,
+                ),
             )
         if self.current_hp <= 0:
             self.state = EntityState.MORTO
@@ -445,6 +470,15 @@ class CombatComponent(Component):
             self.cooldown_timer %= self.cooldown
         else:
             self.cooldown_timer = 0.0
+
+
+class AreaAttackComponent(Component):
+    """Configura o dano secundário aplicado ao redor do alvo principal."""
+
+    def __init__(self, radius: float, secondary_damage_ratio: float):
+        super().__init__()
+        self.radius = float(radius)
+        self.secondary_damage_ratio = float(secondary_damage_ratio)
 
 
 class TargetingComponent(Component):

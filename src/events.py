@@ -17,6 +17,7 @@ class DamageEvent:
     target: "Entity"
     attacker: Optional["Entity"]
     amount: int
+    critical_eligible: bool = True
 
 
 class Observador(ABC):

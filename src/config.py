@@ -18,6 +18,8 @@ BACKGROUND_IMAGES = [
 ]
 CHARACTER_DIR = ASSETS_DIR / "images" / "Characters"
 DUELIST_SPRITE_PATH = CHARACTER_DIR / "PC - Duelist.png"
+HUNTER_SPRITE_PATH = CHARACTER_DIR / "PC - Hunter.png"
+MAGE_SPRITE_PATH = CHARACTER_DIR / "PC - Mage.png"
 DUELIST_SPRITE_FACES_RIGHT = False
 DUELIST_FRAME_SIZE = (50, 48)
 DUELIST_ANIMATIONS = {
@@ -44,6 +46,12 @@ DUELIST_ANIMATION_RECTS = {
     ],
 }
 DUELIST_ANIMATION_FPS = 10
+HUNTER_ANIMATION_RECTS = {
+    "idle": [(10, 48, 43, 47)],
+}
+MAGE_ANIMATION_RECTS = {
+    "idle": [(102, 84, 43, 46)],
+}
 WINDOW_TITLE = "Auto-Magic: Auto Battler RPG (MVP)"
 FPS = 60
 STAGE_TRANSITION_DELAY = 2.0        # Segundos de transição entre salas

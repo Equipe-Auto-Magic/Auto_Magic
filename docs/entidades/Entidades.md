@@ -3,20 +3,29 @@
 ## Estrutura
 
 Cada combatente é uma `Entity`, um contêiner composto por componentes de posição,
-vida, movimento, combate, seleção de alvo e apresentação. Herói, Mago e inimigos
+vida, movimento, combate, seleção de alvo e apresentação. Duelist, Mage e inimigos
 compartilham essa estrutura; seus atributos e sua equipe definem suas diferenças.
 As responsabilidades dos componentes estão descritas em
 [Componentes](../componentes/Componentes.md).
 
 ## Aliados
 
-| Entidade | Papel e comportamento no MVP | Perfil configurado |
-| --- | --- | --- |
-| **Herói** | Combatente corpo a corpo da linha de frente. Avança até o inimigo vivo mais próximo e ataca quando a recarga termina. | 240 HP, 18 de dano, velocidade 120, alcance 45 e recarga de 1,5 s. |
-| **Mago** | Aliado de longo alcance, posicionado atrás do Herói no início das salas. Busca alvos e ataca com alcance maior e recarga mais longa. | 80 HP, 12 de dano, velocidade 90, alcance 350 e recarga de 2 s. |
+Os perfis de aliados são definidos em [`src/characters.py`](../../src/characters.py)
+e instanciados pelos componentes de entidade. O MVP ainda inicia com Duelist e
+Mage fixos; Hunter está cadastrado, mas não participa da batalha até a fase de
+seleção de equipe.
 
-O Mago pode avançar até o alvo se ele estiver além do alcance; o código não implementa
-uma regra para manter distância ou permanecer sempre na retaguarda.
+| Personagem | Papel e comportamento | Perfil configurado |
+| --- | --- | --- |
+| **Duelist** | Linha de frente corpo a corpo; avança até o inimigo vivo mais próximo. | 240 HP, 18 de dano, velocidade 120 px/s, alcance 45 px e recarga de 1,5 s. |
+| **Hunter** | Atacante rápido à distância, com ataque de alvo único. Ainda não usado na batalha atual. | 120 HP, 9 de dano, velocidade 110 px/s, alcance 300 px e recarga de 1 s. |
+| **Mage** | Conjurador de dano em área; busca o alvo principal dentro do alcance. | 80 HP, 12 de dano, velocidade 90 px/s, alcance 350 px e recarga de 2 s. |
+
+O Mage causa 12 de dano ao alvo principal e 6 aos outros inimigos vivos cujos
+centros estejam a até 135 px do centro do alvo principal. Aliados e inimigos fora
+da área não recebem dano. Apenas o alvo principal pode gerar uma oportunidade de
+Critical ou receber o bônus. O Mage pode avançar até o alvo se ele estiver além
+do alcance; não há uma regra para mantê-lo sempre na retaguarda.
 
 ## Inimigos
 
@@ -57,15 +66,17 @@ Fúria, aumentando em 25% o dano dos aliados sobreviventes.
 
 ## Observação sobre as classes
 
-No fluxo atual, Herói, Mago e inimigos são instanciados como `Entity` e recebem seus
-componentes. As classes `Warrior` e `Mage` também existem em `src/entity.py`, mas a
-batalha atual não instancia os combatentes por essas subclasses: a configuração
-`Warrior`/`Mage` dos inimigos seleciona seus valores padrão de velocidade e alcance.
+Os perfis de aliados são montados como `Entity` com os componentes
+correspondentes; `AreaAttackComponent` configura o dano secundário do Mage. As
+classes `Warrior` e `Mage` também existem em `src/entity.py`, mas a configuração
+`Warrior`/`Mage` dos inimigos continua definindo seus valores padrão de velocidade
+e alcance.
 
 ## Referências
 
 - [Apresentação das entidades](./Auto_Magic_Entidades_Slides.pdf)
 - [Componentes](../componentes/Componentes.md)
+- [`src/characters.py`](../../src/characters.py): catálogo de perfis e fábrica de aliados.
 - [`src/entity.py`](../../src/entity.py): entidade, componentes e estados.
 - [`src/stage_data.py`](../../src/stage_data.py): inimigos, atributos e salas.
 - [`src/stage_manager.py`](../../src/stage_manager.py): criação das equipes e progressão.
