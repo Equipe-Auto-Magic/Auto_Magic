@@ -85,15 +85,11 @@ python -m pip install pygame-ce
 python main.py
 ```
 
-No Windows, `run.bat` inicia o jogo usando o Python e o Pygame-CE já instalados.
 Para executar os testes:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
-
-O `uv` é opcional; `uv.lock` só é necessário para quem preferir usá-lo para
-sincronizar o ambiente.
 
 ## Estrutura do projeto
 
@@ -101,8 +97,6 @@ sincronizar o ambiente.
 .
 ├── main.py
 ├── pyproject.toml
-├── uv.lock
-├── run.bat
 ├── assets/
 │   └── images/
 │       └── Characters/
