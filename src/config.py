@@ -17,35 +17,10 @@ BACKGROUND_IMAGES = [
     str(BACKGROUND_DIR / "bg-floresta-outono.png"),
 ]
 CHARACTER_DIR = ASSETS_DIR / "images" / "Characters"
-DUELIST_SPRITE_PATH = CHARACTER_DIR / "PC - Duelist.png"
+DUELIST_SPRITE_PATH = CHARACTER_DIR / "duelist_min.png"
+DUELIST_ANIMATION_DATA_PATH = CHARACTER_DIR / "duelist_min.json"
 HUNTER_SPRITE_PATH = CHARACTER_DIR / "PC - Hunter.png"
 MAGE_SPRITE_PATH = CHARACTER_DIR / "PC - Mage.png"
-DUELIST_SPRITE_FACES_RIGHT = False
-DUELIST_FRAME_SIZE = (50, 48)
-DUELIST_ANIMATIONS = {
-    "hurt": [21],
-}
-DUELIST_ANIMATION_RECTS = {
-    "idle": [(141, 156, 40, 46), (183, 156, 38, 46)],
-    "attack": [
-        (205, 0, 40, 57),
-        (148, 0, 54, 57),
-        (101, 0, 34, 57),
-        (63, 0, 36, 57),
-        (0, 0, 56, 57),
-    ],
-    "walk": [
-        (110, 156, 30, 45),
-        (70, 156, 37, 45),
-        (37, 156, 31, 45),
-        (0, 156, 35, 45),
-    ],
-    "death": [
-        (164, 64, 38, 41),
-        (157, 123, 46, 30),
-    ],
-}
-DUELIST_ANIMATION_FPS = 10
 HUNTER_ANIMATION_RECTS = {
     "idle": [(10, 48, 43, 47)],
 }

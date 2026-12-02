@@ -1,0 +1,95 @@
+{
+ "sheet": "duelist_min.png",
+ "celula": [
+  81,
+  59
+ ],
+ "ancora_pes": [
+  43,
+  57
+ ],
+ "nota": "Todos os frames ficam na mesma celula, com os pes (ancora) no mesmo ponto: desenhe todos na mesma posicao, sem ajuste por frame. Personagem olha para a direita; use flip horizontal para a esquerda.",
+ "animacoes": {
+  "move": {
+   "frames": [
+    {
+     "col": 0,
+     "row": 0,
+     "origem_id": 20
+    },
+    {
+     "col": 1,
+     "row": 0,
+     "origem_id": 21
+    },
+    {
+     "col": 2,
+     "row": 0,
+     "origem_id": 22
+    }
+   ],
+   "fps_sugerido": 8,
+   "loop": true
+  },
+  "attack": {
+   "frames": [
+    {
+     "col": 0,
+     "row": 1,
+     "origem_id": 4
+    },
+    {
+     "col": 1,
+     "row": 1,
+     "origem_id": 12
+    },
+    {
+     "col": 2,
+     "row": 1,
+     "origem_id": 7
+    }
+   ],
+   "fps_sugerido": 10,
+   "loop": false
+  },
+  "idle": {
+   "frames": [
+    {
+     "col": 0,
+     "row": 2,
+     "origem_id": 24
+    },
+    {
+     "col": 1,
+     "row": 2,
+     "origem_id": 25
+    }
+   ],
+   "fps_sugerido": 3,
+   "loop": true
+  },
+  "hurt": {
+   "frames": [
+    {
+     "col": 0,
+     "row": 3,
+     "origem_id": 10
+    }
+   ],
+   "fps_sugerido": 1,
+   "loop": false
+  },
+  "dead": {
+   "frames": [
+    {
+     "col": 0,
+     "row": 4,
+     "origem_id": 17
+    }
+   ],
+   "fps_sugerido": 1,
+   "loop": false
+  }
+ },
+ "creditos": "Sprites de Tales of Destiny II (PlayStation), (c) Namco / Bandai Namco. Uso exclusivamente academico, como placeholder; sem fins comerciais."
+}

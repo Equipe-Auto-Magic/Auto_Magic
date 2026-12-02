@@ -77,6 +77,18 @@ class CharacterCatalogTests(unittest.TestCase):
 
 
 class CharacterAttackTests(unittest.TestCase):
+    def test_duelist_attack_damages_only_its_primary_target(self):
+        scene = make_test_scene()
+        duelist = create_character("duelist", x=0, y=100)
+        primary = make_enemy("Primary", x=250)
+        other = make_enemy("Other", x=300)
+        duelist.get_component(TargetingComponent).set_opponent_team([primary, other])
+
+        scene._resolve_attack(duelist, primary)
+
+        self.assertEqual(primary.current_hp, 82)
+        self.assertEqual(other.current_hp, 100)
+
     def test_mage_area_hits_nearby_enemies_without_splash_criticals(self):
         scene = make_test_scene()
         mage = create_character("mage", x=0, y=100)

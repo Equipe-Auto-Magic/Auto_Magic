@@ -8,7 +8,8 @@ diferentes.
 ## Entidade e componentes
 
 A `Entity` funciona como contêiner: identifica a unidade e mantém seus componentes.
-No jogo, cada combatente é montado com estes seis componentes:
+No jogo, cada combatente compartilha os componentes de entidade abaixo; ataques
+em área usam um componente adicional:
 
 | Componente | Responsabilidade |
 | --- | --- |
@@ -17,10 +18,15 @@ No jogo, cada combatente é montado com estes seis componentes:
 | `MovementComponent` | Desloca a unidade de acordo com sua velocidade e com a direção definida pelo componente de alvo. |
 | `HealthComponent` | Controla a vida atual e máxima, aplica dano e identifica quando a unidade morre. Após aplicar dano, publica `dano_recebido` com atacante, alvo e quantidade efetiva; a morte também gera `entidade_morta`. |
 | `CombatComponent` | Guarda dano, alcance e tempo de recarga. Determina quando a unidade está pronta para atacar, desde que tenha um alvo válido e esteja no alcance. |
-| `SpriteComponent` | Apresenta a unidade e seu estado, incluindo nome, vida, recarga, dano e feedback visual de ataque e dano. Também pode animar uma folha de sprites; o guerreiro usa `PC - Duelist.png` para parado, caminhada, ataque, dano e morte. Unidades derrotadas são ocultadas após a animação de morte. |
+| `AreaAttackComponent` | Configura o raio e a proporção de dano secundário de ataques em área; é usado pelo Mage. |
+| `SpriteComponent` | Apresenta a unidade e seu estado, incluindo nome, vida, recarga, dano e feedback visual de ataque e dano. Também pode animar uma folha de sprites; o Duelist usa os clips de `duelist_min.json` com FPS, repetição e âncora dos pés por asset. Unidades derrotadas são ocultadas após a animação de morte. |
 
-O guerreiro usa o sprite sheet em `assets/images/Characters/PC - Duelist.png`.
-O mago e os inimigos continuam desenhados com formas e cores.
+Duelist carrega `duelist_min.png` e lê os metadados de
+`assets/images/Characters/duelist_min.json`. Os estados de combate são mapeados
+para os clips `idle`, `move`, `attack`, `hurt` e `dead`; a âncora mantém os pés
+no mesmo ponto do mundo, inclusive ao espelhar o sprite. Hunter e Mage usam
+atualmente um quadro estático cada. Inimigos continuam desenhados com formas e
+cores.
 
 ## Como os componentes trabalham juntos
 
@@ -32,17 +38,21 @@ O mago e os inimigos continuam desenhados com formas e cores.
 4. A `BattleScene` coordena o ataque e informa o atacante ao aplicar dano. O
    `HealthComponent` do alvo atualiza a vida e publica `dano_recebido`; a morte,
    quando ocorre, publica também `entidade_morta`.
-5. O `SpriteComponent` acompanha o estado da entidade e seleciona a animação do
-   guerreiro; os ataques, danos e derrotas também podem iniciar sequências de quadros
-   sem alterar as regras de combate.
+5. O `SpriteComponent` mapeia o estado da entidade para os clips configurados do
+   Duelist; os ataques, danos e derrotas iniciam sequências visuais sem alterar as
+   regras de combate ou o instante lógico em que o dano é aplicado.
 6. Como observadora de `dano_recebido`, a `BattleScene` registra janelas de reação:
    o jogador pode clicar no aliado ferido para ativar Rally ou no inimigo atingido
    para ativar Critical. O evento registra o resultado do dano, mas não delega a
    alteração de vida ao observador.
+7. `BuffDeFuria` observa `entidade_morta`. Cada aliado derrotado concede uma pilha
+   multiplicativa de 25% aos aliados vivos, calculada a partir do dano-base para
+   evitar deriva de arredondamento.
 
 ## Composição e coordenação
 
-Herói, mago e inimigos usam os mesmos seis tipos de componentes. Velocidade, vida,
+Heróis e inimigos compartilham os componentes de posição, vida, movimento, combate,
+alvo e apresentação. Velocidade, vida,
 dano, alcance, recarga, cores e equipe são definidos conforme cada unidade, sem
 precisar criar um sistema de combate separado para cada tipo.
 

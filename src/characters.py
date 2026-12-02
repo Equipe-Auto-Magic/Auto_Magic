@@ -1,8 +1,10 @@
 """Perfis de combate e fábrica dos aliados selecionáveis."""
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from src import config
+from src.animation_data import load_animation_data
 from src.entity import (
     AreaAttackComponent,
     CombatComponent,
@@ -33,6 +35,7 @@ class CharacterProfile:
     animation_rects: Optional[Dict[str, List[tuple[int, int, int, int]]]] = None
     animation_fps: int = 10
     sprite_faces_right: bool = False
+    animation_data_path: Optional[str] = None
     area_radius: Optional[float] = None
     secondary_damage_ratio: float = 0.0
 
@@ -50,11 +53,8 @@ CHARACTER_PROFILES = {
         sprite_sheet_path=str(config.DUELIST_SPRITE_PATH),
         color=config.COLOR_HERO,
         shadow_color=config.COLOR_HERO_SHADOW,
-        frame_size=config.DUELIST_FRAME_SIZE,
-        animations=config.DUELIST_ANIMATIONS,
-        animation_rects=config.DUELIST_ANIMATION_RECTS,
-        animation_fps=config.DUELIST_ANIMATION_FPS,
-        sprite_faces_right=config.DUELIST_SPRITE_FACES_RIGHT,
+        sprite_faces_right=True,
+        animation_data_path=str(config.DUELIST_ANIMATION_DATA_PATH),
     ),
     "hunter": CharacterProfile(
         identifier="hunter",
@@ -101,6 +101,27 @@ def create_character(
     except KeyError:
         raise ValueError(f"Perfil de personagem desconhecido: {identifier}") from None
 
+    sprite_sheet_path = profile.sprite_sheet_path
+    frame_size = profile.frame_size
+    animation_rects = profile.animation_rects
+    animation_settings = None
+    frame_anchor = None
+    if profile.animation_data_path is not None:
+        animation_data = load_animation_data(
+            Path(profile.animation_data_path)
+        )
+        sprite_sheet_path = str(animation_data.sheet_path)
+        frame_size = animation_data.cell_size
+        animation_rects = {
+            name: list(clip.frame_rects)
+            for name, clip in animation_data.clips.items()
+        }
+        animation_settings = {
+            name: (clip.fps, clip.loop)
+            for name, clip in animation_data.clips.items()
+        }
+        frame_anchor = animation_data.feet_anchor
+
     character = Entity(name=profile.display_name, team="aliado")
     character.add_component(TransformComponent(x=x, y=y, width=100, height=140))
     character.add_component(HealthComponent(max_hp=profile.max_hp))
@@ -116,12 +137,14 @@ def create_character(
         height=140,
         color=profile.color,
         shadow_color=profile.shadow_color,
-        sprite_sheet_path=profile.sprite_sheet_path,
-        frame_size=profile.frame_size,
+        sprite_sheet_path=sprite_sheet_path,
+        frame_size=frame_size,
         animations=profile.animations,
-        animation_rects=profile.animation_rects,
+        animation_rects=animation_rects,
         animation_fps=profile.animation_fps,
         sprite_faces_right=profile.sprite_faces_right,
+        animation_settings=animation_settings,
+        frame_anchor=frame_anchor,
     ))
 
     if profile.area_radius is not None:

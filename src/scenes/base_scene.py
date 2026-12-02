@@ -1,10 +1,12 @@
-import pygame
+from abc import ABC, abstractmethod
 from pathlib import Path
+
+import pygame
 
 from src import config
 
 
-class BaseScene:
+class BaseScene(ABC):
     """
     Classe base abstrata para todas as cenas do jogo.
     Define a interface padrão para gerenciamento de eventos, atualização lógica e renderização.
@@ -40,14 +42,14 @@ class BaseScene:
         else:
             surface.fill(config.COLOR_BG_DARK)
 
+    @abstractmethod
     def handle_event(self, event: pygame.event.Event):
         """Processa eventos de entrada (teclado, mouse, etc)."""
-        pass
 
+    @abstractmethod
     def update(self, dt: float):
         """Atualiza a lógica interna da cena com base no delta time."""
-        pass
 
+    @abstractmethod
     def draw(self, surface: pygame.Surface):
         """Renderiza a cena na superfície fornecida."""
-        pass

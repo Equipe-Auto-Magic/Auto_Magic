@@ -616,7 +616,9 @@ class SpriteComponent(Component):
                  animations: Optional[Dict[str, List[int]]] = None,
                  animation_rects: Optional[Dict[str, List[tuple[int, int, int, int]]]] = None,
                  animation_fps: int = 10,
-                 sprite_faces_right: bool = False):
+                 sprite_faces_right: bool = False,
+                 animation_settings: Optional[Dict[str, tuple[float, bool]]] = None,
+                 frame_anchor: Optional[tuple[int, int]] = None):
         super().__init__()
         self.width: int = width
         self.height: int = height
@@ -633,11 +635,14 @@ class SpriteComponent(Component):
         self.animations: Dict[str, List[pygame.Surface]] = {}
         self.sprite_faces_right = sprite_faces_right
         self.animation_fps = animation_fps
+        self.animation_settings = animation_settings or {}
+        self.frame_anchor = frame_anchor
         self.animation_name: Optional[str] = None
         self.animation_frame = 0
         self.animation_timer = 0.0
         self.animation_finished = False
         self._animation_loops = True
+        self._current_animation_fps = animation_fps
 
         if sprite_sheet_path is not None:
             self.animations = self._load_animations(
@@ -694,51 +699,69 @@ class SpriteComponent(Component):
 
         return loaded
 
-    def set_animation(self, animation_name: str, loop: bool = True) -> None:
-        if animation_name not in self.animations:
-            return
-        if self.animation_name == animation_name:
+    def set_animation(
+        self,
+        animation_name: str,
+        loop: Optional[bool] = None,
+        restart: bool = False,
+    ) -> None:
+        if animation_name not in self.animations or (
+            self.animation_name == animation_name and not restart
+        ):
             return
 
         self.animation_name = animation_name
         self.animation_frame = 0
         self.animation_timer = 0.0
         self.animation_finished = False
-        self._animation_loops = loop
+        clip_settings = self.animation_settings.get(animation_name)
+        if clip_settings is None:
+            self._current_animation_fps = self.animation_fps
+            self._animation_loops = True if loop is None else loop
+        else:
+            self._current_animation_fps = clip_settings[0]
+            self._animation_loops = clip_settings[1]
 
     def _select_animation(self) -> None:
         if not self.entity or not self.animations:
             return
 
         if self.entity.state == EntityState.MORTO:
-            animation_name, loop = "death", False
+            animation_name = "dead" if "dead" in self.animations else "death"
+            loop = False
         elif self.attack_feedback_timer > 0 or self.entity.state == EntityState.ATACANDO:
             animation_name, loop = "attack", False
         elif self.flash_timer > 0:
             animation_name, loop = "hurt", False
         elif self.entity.state == EntityState.ANDANDO:
-            animation_name, loop = "walk", True
+            animation_name = "move" if "move" in self.animations else "walk"
+            loop = True
         else:
             animation_name, loop = "idle", True
 
         if (
-            self.animation_name in ("attack", "hurt", "death")
+            self.animation_name in ("attack", "hurt", "death", "dead")
             and not self.animation_finished
+            and animation_name != "dead"
         ):
             return
         self.set_animation(animation_name, loop=loop)
 
     def _advance_animation(self, dt: float) -> None:
-        if not self.animation_name or self.animation_fps <= 0 or self.animation_finished:
+        if (
+            not self.animation_name
+            or self._current_animation_fps <= 0
+            or self.animation_finished
+        ):
             return
         frames = self.animations[self.animation_name]
         if not frames or (len(frames) == 1 and self._animation_loops):
             return
 
         self.animation_timer += dt
-        frame_duration = 1.0 / self.animation_fps
-        while self.animation_timer >= frame_duration:
-            self.animation_timer -= frame_duration
+        frame_duration = 1.0 / self._current_animation_fps
+        while self.animation_timer + 1e-9 >= frame_duration:
+            self.animation_timer = max(0.0, self.animation_timer - frame_duration)
             if self.animation_frame + 1 < len(frames):
                 self.animation_frame += 1
             elif self._animation_loops:
@@ -760,9 +783,44 @@ class SpriteComponent(Component):
             False,
         )
         scaled_frame.set_alpha(self.current_alpha)
-        frame_x = draw_x + (self.width - display_size[0]) // 2
-        frame_y = draw_y + self.height - display_size[1]
+        frame_x, frame_y = self._character_draw_position(
+            frame,
+            draw_x,
+            draw_y,
+            display_size,
+        )
         surface.blit(scaled_frame, (frame_x, frame_y))
+
+    def _character_draw_position(
+        self,
+        frame: pygame.Surface,
+        draw_x: int,
+        draw_y: int,
+        display_size: Optional[tuple[int, int]] = None,
+    ) -> tuple[int, int]:
+        if display_size is None:
+            display_size = (
+                frame.get_width() * 5 // 2,
+                frame.get_height() * 5 // 2,
+            )
+        if self.frame_anchor is None:
+            return (
+                draw_x + (self.width - display_size[0]) // 2,
+                draw_y + self.height - display_size[1],
+            )
+
+        anchor_x = round(
+            self.frame_anchor[0] * display_size[0] / frame.get_width()
+        )
+        anchor_y = round(
+            self.frame_anchor[1] * display_size[1] / frame.get_height()
+        )
+        if self._should_flip_horizontally():
+            anchor_x = display_size[0] - anchor_x
+        return (
+            draw_x + self.width // 2 - anchor_x,
+            draw_y + self.height - anchor_y,
+        )
 
     def _should_flip_horizontally(self) -> bool:
         if not self.entity:
@@ -786,12 +844,12 @@ class SpriteComponent(Component):
         """Flash branco ao receber dano."""
         self.flash_timer = duration
         if self.entity and self.entity.is_alive():
-            self.set_animation("hurt", loop=False)
+            self.set_animation("hurt", loop=False, restart=True)
 
     def trigger_attack_feedback(self, duration: float = 0.1) -> None:
         """Ativa o feedback visual do momento do ataque."""
         self.attack_feedback_timer = duration
-        self.set_animation("attack", loop=False)
+        self.set_animation("attack", loop=False, restart=True)
 
     def update_visual_state(self) -> None:
         """
@@ -854,7 +912,11 @@ class SpriteComponent(Component):
 
         health = self.entity.get_component(HealthComponent)
         if health and not health.is_alive():
-            if not self.animations or self.animation_name != "death" or self.animation_finished:
+            if (
+                not self.animations
+                or self.animation_name not in ("death", "dead")
+                or self.animation_finished
+            ):
                 return
             transform = self.entity.get_component(TransformComponent)
             draw_x = int(transform.x if transform else 0) + self.shake_offset_x

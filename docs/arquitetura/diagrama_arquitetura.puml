@@ -22,6 +22,27 @@ class MenuScene {
     +on_click_quit()
 }
 
+class TeamSelectionScene {
+    +cards
+    +selected_ids
+    +handle_event(event)
+    +draw(surface)
+}
+
+class CharacterProfile {
+    +identifier
+    +display_name
+    +role
+    +max_hp
+    +attack_damage
+    +attack_cooldown
+    +speed
+    +attack_range
+    +sprite_sheet_path
+}
+
+object CHARACTER_PROFILES
+
 class Button {
     +text
     +handle_event(event)
@@ -62,6 +83,10 @@ class HealthComponent {
 }
 class MovementComponent
 class CombatComponent
+class AreaAttackComponent {
+    +radius
+    +secondary_damage_ratio
+}
 class TargetingComponent
 class SpriteComponent
 class Warrior <<compatibilidade>>
@@ -102,24 +127,31 @@ object gerenciador_eventos
 
 BaseScene <|-- BattleScene
 BaseScene <|-- MenuScene
+BaseScene <|-- TeamSelectionScene
 Observador <|.. BattleScene
 Observador <|.. StageManager
 Observador <|.. BuffDeFuria
 
 Game o-- BaseScene : cena atual
 MenuScene *-- "2" Button
-MenuScene ..> BattleScene : inicia
+MenuScene ..> TeamSelectionScene : abre
+TeamSelectionScene ..> CHARACTER_PROFILES : apresenta opções
+CHARACTER_PROFILES o-- "3" CharacterProfile
+TeamSelectionScene ..> BattleScene : inicia com equipe escolhida
+BattleScene --> Entity : instancia aliados selecionados
 
 Entity *-- "0..1" TransformComponent
 Entity *-- "0..1" HealthComponent
 Entity *-- "0..1" MovementComponent
 Entity *-- "0..1" CombatComponent
+Entity *-- "0..1" AreaAttackComponent
 Entity *-- "0..1" TargetingComponent
 Entity *-- "0..1" SpriteComponent
 Component <|-- TransformComponent
 Component <|-- HealthComponent
 Component <|-- MovementComponent
 Component <|-- CombatComponent
+Component <|-- AreaAttackComponent
 Component <|-- TargetingComponent
 Component <|-- SpriteComponent
 Entity <|-- Warrior
@@ -146,8 +178,8 @@ BattleScene ..> DamageEvent : interpreta dano_recebido
 
 note right of Entity
   Herói e inimigos do fluxo atual são montados
-  como Entity com os seis componentes listados.
-  O contêiner permite outras composições.
+  como Entity com componentes compartilhados.
+  O Mage também usa AreaAttackComponent.
 end note
 
 note right of EnemyFactory

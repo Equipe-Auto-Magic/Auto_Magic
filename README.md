@@ -17,14 +17,16 @@ e organize sua equipe. Quando o combate começa, os heróis escolhem alvos, avan
 até o alcance de ataque e lutam automaticamente. O jogador acompanha a vida, a
 recarga e os estados dos combatentes, e ajusta a formação antes do próximo encontro.
 
-O elenco poderá crescer com classes de estilos diferentes — como Duelist, Hunter e
-Mage — para formar equipes pequenas de dois ou três personagens. O MVP atual usa
-Duelist e Mage fixos, sem seleção de elenco ou tela de preparação.
+O jogador escolhe dois personagens distintos entre Duelist, Hunter e Mage antes
+da campanha. A equipe permanece fixa durante as quatro salas e conserva a vida
+entre encontros. Não há uma tela de preparação tática após a seleção.
 
 ## Estado atual do MVP
 
 - Menu principal com os botões **Jogar** e **Sair**.
-- Combate automático entre Duelist e Mage, fixos, e os inimigos de cada sala.
+- Seleção de equipe entre Duelist, Hunter e Mage; o jogador escolhe dois antes
+  da campanha.
+- Combate automático com a equipe escolhida e os inimigos de cada sala.
 - Inimigos corpo a corpo e de longo alcance podem priorizar a linha de frente, a
   retaguarda ou o aliado com menor proporção de vida.
 - Rally: após um aliado receber dano, clique nele em até um segundo para recuperar
@@ -35,24 +37,26 @@ Duelist e Mage fixos, sem seleção de elenco ou tela de preparação.
   segundos entre Criticals.
 - Indicadores de vida, dano, recarga e estado, além de números flutuantes de dano e
   feedback visual para ataque, dano e derrota.
-- O Duelist usa o sprite `PC - Duelist.png`, com animações de parado, caminhada,
-  ataque, dano e morte. O Mage usa um quadro de `PC - Mage.png`; os inimigos ainda
-  usam formas coloridas. Hunter tem perfil e asset cadastrados, mas ainda não
-  participa das batalhas.
+- O Duelist usa `duelist_min.json` e `duelist_min.png` para definir clips em grade,
+  FPS, repetição e âncora fixa dos pés. Hunter e Mage usam um quadro de seus
+  spritesheets; os inimigos ainda usam formas coloridas.
 - O ataque do Mage causa 12 de dano ao alvo principal e 6 aos inimigos a até
   135 px dele; somente o alvo principal pode receber Critical.
 - Cada sala tem três inimigos, combinando combatentes corpo a corpo e de longo
   alcance.
 - Duas fases com duas salas cada: Floresta Sombria e Santuário Oculto.
-- A vida dos aliados persiste entre as salas; quando um aliado cai, os sobreviventes
-  recebem um aumento de 25% no dano.
+- A vida e as pilhas de Fúria persistem entre salas. Cada aliado derrotado concede
+  aos sobreviventes uma pilha multiplicativa de 25% sobre o dano-base; com equipes
+  de dois, no máximo uma pilha pode beneficiar o sobrevivente.
 - Transição de dois segundos entre salas; vitória ou derrota retorna ao menu após
   três segundos.
-- `Esc` durante a batalha retorna imediatamente ao menu.
+- `Esc` durante a batalha abre a pausa. O combate e seus temporizadores ficam
+  congelados; é possível retomar ou iniciar a saída para o menu, que exige
+  confirmação e encerra a campanha atual.
 
-O MVP ainda não tem seleção de heróis, preparação tática, pausa, revanche por botão,
-pontuação, salvamento, áudio ou sprites para os inimigos. A história, a
-preparação de equipe e as melhorias visuais e sonoras fazem parte da direção
+O MVP ainda não tem preparação tática, revanche por botão,
+pontuação, salvamento, áudio ou sprites para os inimigos. A história, as táticas
+de posicionamento e as melhorias visuais e sonoras fazem parte da direção
 planejada, não do fluxo jogável atual.
 
 ## Fases e encontros
@@ -104,7 +108,10 @@ python -m unittest discover -s tests -v
 ├── assets/
 │   └── images/
 │       └── Characters/
-│           └── PC - Duelist.png
+│           ├── duelist_min.json
+│           ├── duelist_min.png
+│           ├── PC - Hunter.png
+│           └── PC - Mage.png
 ├── docs/
 │   ├── componentes/
 │   │   └── Componentes.md
@@ -129,6 +136,7 @@ python -m unittest discover -s tests -v
     └── scenes/
         ├── base_scene.py
         ├── menu_scene.py
+        ├── team_selection_scene.py
         └── battle_scene.py
 ```
 
@@ -144,9 +152,9 @@ python -m unittest discover -s tests -v
 - `src/entity.py`: entidades e componentes de vida, movimento, combate e apresentação.
 - `src/stage_manager.py`: progressão entre salas, fases e resultados.
 - `src/events.py`: eventos do jogo e habilidade passiva de fúria.
-- `src/scenes/`: menu e cena de batalha.
-- `assets/images/`: imagens de personagens e cenários; `PC - Duelist.png` anima o
-  guerreiro na arena.
+- `src/scenes/`: menu, seleção de equipe e cena de batalha.
+- `assets/images/`: imagens de personagens e cenários; `duelist_min.json` descreve
+  as animações e a âncora do Duelist.
 
 O loop principal usa atualizações de lógica em passo fixo de 1/60 segundo e limita
 a renderização a 60 FPS. O jogo é local e para um jogador; multiplayer, contas,

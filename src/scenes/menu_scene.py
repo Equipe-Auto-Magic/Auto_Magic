@@ -15,6 +15,7 @@ class Button:
         if event.type == pygame.MOUSEMOTION:
             self.is_hovered = self.rect.collidepoint(event.pos)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self.is_hovered = self.rect.collidepoint(event.pos)
             if self.is_hovered and self.action:
                 self.action()
 
@@ -71,10 +72,10 @@ class MenuScene(BaseScene):
         self.buttons = [self.btn_play, self.btn_quit]
 
     def on_click_play(self):
-        """Muda o estado do jogo para a cena de batalha."""
-        from src.scenes.battle_scene import BattleScene
-        print("[MENU] Transicionando para a cena de batalha...")
-        self.game.change_scene(BattleScene(self.game))
+        """Abre a seleção de equipe antes de iniciar a campanha."""
+        from src.scenes.team_selection_scene import TeamSelectionScene
+        print("[MENU] Transicionando para a seleção de equipe...")
+        self.game.change_scene(TeamSelectionScene(self.game))
 
     def on_click_quit(self):
         """Encerra a aplicação."""

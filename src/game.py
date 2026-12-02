@@ -1,7 +1,7 @@
 import pygame
-import sys
 from src import config
 from src.scenes.menu_scene import MenuScene
+
 
 class Game:
     """
@@ -9,6 +9,8 @@ class Game:
     Inicializa o Pygame, gerencia fontes, controla a taxa de quadros (60 FPS),
     executa o loop principal de eventos e gerencia a máquina de estados de cenas.
     """
+    MAX_CATCH_UP_STEPS_PER_FRAME = 5
+
     def __init__(self):
         pygame.init()
         pygame.font.init()
@@ -46,27 +48,48 @@ class Game:
         fixed_dt = 1.0 / config.FPS
         lag = 0.0
 
-        while self.is_running:
-            # Mede o tempo real decorrido e limita a renderização a 60 FPS.
-            elapsed = self.clock.tick(config.FPS) / 1000.0
-            lag += elapsed
+        try:
+            while self.is_running:
+                # Mede o tempo real decorrido e limita a renderização a 60 FPS.
+                elapsed = self.clock.tick(config.FPS) / 1000.0
+                lag += elapsed
 
-            # 1. Processamento de Eventos
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    self.is_running = False
-                else:
-                    self.current_scene.handle_event(event)
+                # Eventos de fechamento continuam globais; os demais só pertencem
+                # à cena ativa no início deste lote.
+                scene_at_dispatch_start = self.current_scene
+                for event in pygame.event.get():
+                    if event.type == pygame.QUIT:
+                        self.is_running = False
+                        break
+                    if self.current_scene is scene_at_dispatch_start:
+                        scene_at_dispatch_start.handle_event(event)
 
-            # 2. Atualização Lógica em passos constantes
-            while lag >= fixed_dt:
-                self.current_scene.update(fixed_dt)
-                lag -= fixed_dt
+                if not self.is_running:
+                    break
 
-            # 3. Renderização
-            self.current_scene.draw(self.screen)
-            self.window.flip()
+                # Limita catch-up e descarta passos vencidos para evitar recuperação
+                # sem fim após uma pausa longa do sistema.
+                update_steps = 0
+                while (
+                    lag >= fixed_dt
+                    and update_steps < self.MAX_CATCH_UP_STEPS_PER_FRAME
+                ):
+                    self.current_scene.update(fixed_dt)
+                    lag -= fixed_dt
+                    update_steps += 1
 
-        self.window.destroy()
-        pygame.quit()
-        sys.exit()
+                if lag >= fixed_dt:
+                    lag %= fixed_dt
+
+                # Renderização
+                self.current_scene.draw(self.screen)
+                self.window.flip()
+        finally:
+            try:
+                if hasattr(self.current_scene, "cleanup"):
+                    self.current_scene.cleanup()
+            finally:
+                try:
+                    self.window.destroy()
+                finally:
+                    pygame.quit()

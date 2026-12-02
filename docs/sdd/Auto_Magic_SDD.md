@@ -2,7 +2,7 @@
 
 **Metodologia:** Spec-Driven Development (desenvolvimento orientado a
 especificações)  
-**Status:** Especificação inicial para evolução incremental  
+**Status:** Fases 1 e 2 implementadas; Fase 3 pendente
 **Escopo:** Catálogo de combatentes, seleção de equipe e evolução tática
 
 Este documento organiza as mudanças por dependência. Implemente uma fase por vez:
@@ -68,16 +68,22 @@ um personagem como em um RPG de ação.
 
 ## 2. Estado atual e restrições
 
-- A campanha tem duas fases e quatro salas. O time é um Herói e um Mago fixos;
-  a vida persiste entre salas.
+- A campanha tem duas fases e quatro salas. O jogador escolhe dois aliados entre
+  Duelist, Hunter e Mage antes da campanha; a equipe e sua vida persistem entre
+  salas.
+- Cada morte aliada concede uma pilha multiplicativa de Fúria aos aliados vivos:
+  `dano = int(dano_base * 1.25 ** pilhas)`. Cada entidade derrotada só concede
+  uma pilha; a equipe atual de dois permite no máximo uma pilha útil por campanha.
 - Os combatentes se movem, selecionam alvos e atacam automaticamente. Inimigos
   podem priorizar linha de frente, retaguarda ou aliado vulnerável.
 - O jogador pode acionar Rally e Critical por clique em janelas temporizadas.
 - O Goblin Curandeiro não cura e o Lorde Bruxo não tem uma mecânica de chefe
   própria.
-- O Herói já usa o sprite do Duelist. O Mago tem atributos e alcance de unidade
-  à distância, mas ataca um alvo e aparece como forma provisória; o asset
-  `PC - Mage.png` ainda não está integrado. Hunter ainda não é instanciado.
+- Duelist, Hunter e Mage têm perfis reutilizáveis com atributos e assets
+  associados. Duelist mantém suas animações; Hunter e Mage exibem quadros estáticos
+  de seus spritesheets.
+- Mage causa dano em área segundo a regra da seção 3.3; essa regra não substitui
+  a especificação da fase.
 - Manter Python e Pygame-CE e evitar novas dependências para estas etapas.
 
 ## 3. Decisões de produto e catálogo
@@ -90,7 +96,7 @@ atributos ou regras de combate.
 
 | Identificador | Asset | Papel decidido |
 | --- | --- | --- |
-| `duelist` | `PC - Duelist.png` | Linha de frente, combate corpo a corpo |
+| `duelist` | `duelist_min.json` + `duelist_min.png` | Linha de frente, combate corpo a corpo |
 | `hunter` | `PC - Hunter.png` | Atacante rápido à distância, focado em alvo único |
 | `mage` | `PC - Mage.png` | Conjurador de dano em área |
 
@@ -173,9 +179,14 @@ tela para que toda opção apresentada seja um combatente funcional.
   alvos secundários.
 - As regras essenciais podem ser testadas sem abrir a interface gráfica.
 
+**Estado:** concluída. Os três perfis e assets estão integrados; o teste de
+combate cobre o ataque de alvo único do Duelist e do Hunter, além da área e da
+elegibilidade de Critical do Mage.
+
 ### Fase 2 — Seleção de equipe
 
-Fluxo: `Menu -> Seleção de equipe -> Preparação -> Batalha`.
+Fluxo implementado: `Menu -> Seleção de equipe -> Batalha`. Por decisão de escopo,
+a tela de preparação não faz parte desta fase.
 
 A tela lista nome, sprite, papel e atributos relevantes. O jogador escolhe dois
 personagens distintos; a confirmação fica indisponível até a equipe ser válida.
@@ -186,8 +197,7 @@ Depois de confirmada, a equipe permanece fixa e preserva vida entre salas.
 - **SEL-01:** Listar apenas personagens com definição e asset disponíveis.
 - **SEL-02:** Exigir exatamente dois personagens distintos.
 - **SEL-03:** Indicar a seleção atual e impedir confirmação incompleta ou inválida.
-- **SEL-04:** Instanciar em batalha os personagens escolhidos, não sempre o Herói
-  e o Mago fixos.
+- **SEL-04:** Instanciar em batalha os dois personagens escolhidos.
 - **SEL-05:** Preservar a equipe e a vida dos membros nas transições entre salas.
 - **SEL-06:** Informar falhas de configuração de asset/personagem; não deixar uma
   opção que falha silenciosamente ao iniciar.
@@ -200,6 +210,11 @@ Depois de confirmada, a equipe permanece fixa e preserva vida entre salas.
 - A equipe em batalha corresponde à seleção e mantém sua vida entre salas.
 - A interface usa caminhos de asset relativos ao projeto, não caminhos absolutos
   da máquina.
+
+**Estado:** concluída. A seleção inicia a campanha com a dupla escolhida e o
+`StageManager` mantém as mesmas instâncias e a vida entre salas. Assets ou perfis
+inválidos são indicados e não podem ser selecionados. A tela de preparação e o
+posicionamento tático permanecem fora deste escopo.
 
 ### Fase 3 — Táticas básicas
 
@@ -251,6 +266,32 @@ definidos; esgotamento e expiração têm testes.
   combate com testes focados conforme cada fase for implementada.
 - Não transmitir seleção, recargas, alvos ou avisos exclusivamente por cor.
 - Atualizar este SDD e o SGDD quando decisões de produto mudarem.
+
+### Robustez do loop e contrato de cenas
+
+- O loop mantém passo fixo, com no máximo cinco atualizações de catch-up por
+  quadro; passos vencidos além desse limite são descartados, preservando apenas
+  a fração de tempo restante.
+- Eventos de fechamento da janela são sempre processados. Se um evento trocar a
+  cena ativa, os demais eventos de entrada já coletados naquele lote são
+  descartados, sem encaminhá-los à cena nova.
+- Botões atualizam o estado visual de hover por movimento e verificam a posição
+  do próprio evento de clique para executar ações.
+- `Game.run()` retorna ao chamador e encerra recursos em uma limpeza garantida;
+  o ponto de entrada decide o término do processo.
+- `BaseScene` exige em tempo de instanciação implementações de `handle_event`,
+  `update` e `draw`.
+
+### Animações do Duelist orientadas por dados
+
+- `duelist_min.json` define a grade de frames, a âncora dos pés e os FPS/loop de
+  cada clip; a fábrica do Duelist carrega e valida essa definição.
+- A camada visual mapeia movimento para `move` e morte para `dead`, preservando
+  os estados e as regras de combate existentes. O dano continua sendo aplicado
+  pelo ciclo de combate, sem depender de um frame da animação.
+- A posição da âncora permanece fixa ao alternar quadros e ao espelhar o sprite.
+- Esta integração cobre apenas o Duelist; Hunter, Mage e inimigos permanecem
+  inalterados.
 
 ## 6. Decisões ainda em aberto
 

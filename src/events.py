@@ -65,41 +65,66 @@ GerenciadorEventos = EventBus  # Alias para compatibilidade
 
 class BuffDeFuria(Observador):
     """
-    Habilidade Passiva baseada no padrão Observer:
-    Quando uma entidade do time Aliado morre, aumenta o dano de todos os
-    aliados vivos restantes em 25% (efeito de fúria/vingança).
+    Cada aliado derrotado concede uma pilha multiplicativa de 25% aos aliados
+    vivos. O dano é recalculado a partir do valor-base para evitar deriva.
     """
+
+    DAMAGE_MULTIPLIER = 1.25
 
     def __init__(self, time_aliados: list, cena_batalha=None):
         self.time_aliados = time_aliados
         self.cena_batalha = cena_batalha
+        self._base_attack_damage = {
+            aliado: aliado.attack_damage for aliado in time_aliados
+        }
+        self._stacks_by_ally = {aliado: 0 for aliado in time_aliados}
+        self._processed_deaths = set()
 
     def ao_notificar(self, evento: str, dados: Any) -> None:
-        if evento == "entidade_morta":
-            entidade_morta = dados
-            # Verifica se a entidade que morreu pertence ao time aliado
-            time_entidade = getattr(entidade_morta, "team", None)
-            e_aliado = time_entidade == "aliado" or entidade_morta in self.time_aliados
+        if (
+            evento != "entidade_morta"
+            or dados not in self.time_aliados
+            or dados in self._processed_deaths
+            or dados.is_alive()
+        ):
+            return
 
-            if e_aliado:
-                print("Aliado caiu! Fúria ativada: Dano aumentado!")
+        self._processed_deaths.add(dados)
+        sobreviventes = [
+            aliado
+            for aliado in self.time_aliados
+            if aliado is not dados and aliado.is_alive()
+        ]
+        if not sobreviventes:
+            return
 
-                # Aplica o buff de 25% a todos os aliados vivos restantes
-                for aliado in self.time_aliados:
-                    if aliado != entidade_morta and aliado.is_alive():
-                        dano_anterior = aliado.attack_damage
-                        aliado.attack_damage = int(aliado.attack_damage * 1.25)
-                        print(f"[BUFF DE FURIA] {aliado.name}: ATK aumentado de {dano_anterior} para {aliado.attack_damage} (+25%)!")
+        print("Aliado caiu! Fúria ativada: Dano aumentado!")
+        for aliado in sobreviventes:
+            base_damage = self._base_attack_damage.setdefault(
+                aliado,
+                aliado.attack_damage,
+            )
+            stack_count = self._stacks_by_ally.get(aliado, 0) + 1
+            self._stacks_by_ally[aliado] = stack_count
+            previous_damage = aliado.attack_damage
+            ally_damage = int(
+                base_damage * self.DAMAGE_MULTIPLIER ** stack_count
+            )
+            aliado.attack_damage = ally_damage
+            print(
+                f"[BUFF DE FURIA] {aliado.name}: ATK {previous_damage} -> "
+                f"{ally_damage} (pilha {stack_count})."
+            )
 
-                        # Se a cena de batalha foi fornecida, gera um texto flutuante comemorativo
-                        if self.cena_batalha and hasattr(self.cena_batalha, "floating_texts"):
-                            from src.scenes.battle_scene import FloatingText
-                            from src import config
-                            self.cena_batalha.floating_texts.append(
-                                FloatingText(
-                                    "FÚRIA! +25% ATK",
-                                    int(aliado.x) + 10,
-                                    int(aliado.y) - 40,
-                                    config.COLOR_TEXT_GOLD
-                                )
-                            )
+            if self.cena_batalha and hasattr(self.cena_batalha, "floating_texts"):
+                from src.scenes.battle_scene import FloatingText
+                from src import config
+
+                self.cena_batalha.floating_texts.append(
+                    FloatingText(
+                        f"FÚRIA x{stack_count}: ATK {base_damage} -> {ally_damage}",
+                        int(aliado.x) + 10,
+                        int(aliado.y) - 40,
+                        config.COLOR_TEXT_GOLD,
+                    )
+                )

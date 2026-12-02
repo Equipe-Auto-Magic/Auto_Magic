@@ -33,6 +33,7 @@ def make_entity(name, team, hp, x):
 def make_scene():
     scene = BattleScene.__new__(BattleScene)
     scene.stage_manager = SimpleNamespace(state=StageState.COMBATE)
+    scene.is_paused = False
     scene.rally_opportunities = []
     scene.critical_opportunities = []
     scene.critical_cooldown_timer = 0.0

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Sequence
 
 import pygame
 from src import config
@@ -54,12 +54,15 @@ class FloatingText:
 class BattleScene(BaseScene, Observador):
     """Cena de Batalha com Sistema de Fases e Salas (Auto Battler RPG)."""
 
-    def __init__(self, game):
+    def __init__(self, game, team_ids: Sequence[str]):
         super().__init__(game)
 
+        if len(team_ids) != 2 or len(set(team_ids)) != 2:
+            raise ValueError(
+                "A equipe deve conter exatamente dois personagens distintos."
+            )
+
         ground_y = config.GROUND_Y
-        hero_x = 180
-        mage_x = hero_x - 120  # Mago fica atrás do herói
 
         # --- Sistema de Grupos / Times (Facções) ---
         self.time_aliados = []
@@ -67,24 +70,36 @@ class BattleScene(BaseScene, Observador):
         self.rally_opportunities = []
         self.critical_opportunities = []
         self.critical_cooldown_timer = 0.0
-        gerenciador_eventos.inscrever("dano_recebido", self)
 
-        # 1. Aliados são criados uma ÚNICA vez no início da batalha usando o Padrão de Componentes
-        self.hero = create_character("duelist", x=hero_x, y=ground_y)
-        self.mage = create_character("mage", x=mage_x, y=ground_y)
-
-        self.time_aliados.append(self.hero)
-        self.time_aliados.append(self.mage)
+        # Os personagens escolhidos persistem como instâncias durante a campanha.
+        self.time_aliados.extend(
+            create_character(
+                identifier,
+                x=180 - index * 120,
+                y=ground_y + (index % 2) * 10,
+            )
+            for index, identifier in enumerate(team_ids)
+        )
 
         # 2. Habilidade Passiva (Padrão Observer): BuffDeFuria
         self.buff_furia = BuffDeFuria(self.time_aliados, self)
-        gerenciador_eventos.inscrever("entidade_morta", self.buff_furia)
 
         # 3. Gerenciador de Fases e Salas (cria inimigos sob demanda e controla progressão)
         self.stage_manager = StageManager(self.time_aliados, self.time_inimigos, self)
 
+        gerenciador_eventos.inscrever("dano_recebido", self)
+        gerenciador_eventos.inscrever("entidade_morta", self.buff_furia)
+
         # Lista de textos flutuantes de dano
         self.floating_texts = []
+        self.is_paused = False
+        self.exit_confirmation = False
+
+        center_x = config.SCREEN_WIDTH // 2
+        self.pause_resume_button = pygame.Rect(center_x - 150, 365, 300, 58)
+        self.pause_exit_button = pygame.Rect(center_x - 150, 440, 300, 58)
+        self.confirm_exit_button = pygame.Rect(center_x - 155, 390, 145, 54)
+        self.cancel_exit_button = pygame.Rect(center_x + 10, 390, 145, 54)
 
     def cleanup(self):
         """Limpa inscrições de observadores para evitar retenção de referências."""
@@ -99,12 +114,40 @@ class BattleScene(BaseScene, Observador):
         return self.time_aliados + self.time_inimigos
 
     def handle_event(self, event: pygame.event.Event):
-        # Permite retornar antecipadamente pressionando ESC
+        if self.is_paused:
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    if self.exit_confirmation:
+                        self.exit_confirmation = False
+                    else:
+                        self.is_paused = False
+                elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    if self.exit_confirmation:
+                        self._return_to_menu()
+                    else:
+                        self.is_paused = False
+                return
+
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if self.exit_confirmation:
+                    if self.confirm_exit_button.collidepoint(event.pos):
+                        self._return_to_menu()
+                    elif self.cancel_exit_button.collidepoint(event.pos):
+                        self.exit_confirmation = False
+                elif self.pause_resume_button.collidepoint(event.pos):
+                    self.is_paused = False
+                elif self.pause_exit_button.collidepoint(event.pos):
+                    self.exit_confirmation = True
+            return
+
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-            from src.scenes.menu_scene import MenuScene
-            self.game.change_scene(MenuScene(self.game))
+            self.is_paused = True
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self._handle_reaction_click(event.pos)
+
+    def _return_to_menu(self) -> None:
+        from src.scenes.menu_scene import MenuScene
+        self.game.change_scene(MenuScene(self.game))
 
     def ao_notificar(self, evento: str, dados) -> None:
         """Registra janelas de reação a partir dos eventos de dano da batalha."""
@@ -400,6 +443,9 @@ class BattleScene(BaseScene, Observador):
         attacker.trigger_attack_feedback()
 
     def update(self, dt: float):
+        if self.is_paused:
+            return
+
         # Atualiza textos flutuantes
         for ft in self.floating_texts[:]:
             ft.update(dt)
@@ -497,3 +543,116 @@ class BattleScene(BaseScene, Observador):
             cnt_surf = self.game.font_medium.render(countdown_text, True, config.COLOR_TEXT_SECONDARY)
             cnt_rect = cnt_surf.get_rect(center=(config.SCREEN_WIDTH // 2, config.SCREEN_HEIGHT // 2 + 40))
             surface.blit(cnt_surf, cnt_rect)
+
+        if self.is_paused:
+            self._draw_pause_overlay(surface)
+
+    def _draw_pause_button(
+        self,
+        surface: pygame.Surface,
+        rect: pygame.Rect,
+        label: str,
+    ) -> None:
+        pygame.draw.rect(
+            surface,
+            config.COLOR_BUTTON_IDLE,
+            rect,
+            border_radius=10,
+        )
+        pygame.draw.rect(
+            surface,
+            config.COLOR_BUTTON_BORDER,
+            rect,
+            width=2,
+            border_radius=10,
+        )
+        text = self.game.font_bold.render(label, True, config.COLOR_BUTTON_TEXT)
+        surface.blit(text, text.get_rect(center=rect.center))
+
+    def _draw_pause_overlay(self, surface: pygame.Surface) -> None:
+        overlay = pygame.Surface(
+            (config.SCREEN_WIDTH, config.SCREEN_HEIGHT),
+            pygame.SRCALPHA,
+        )
+        overlay.fill((5, 8, 15, 205))
+        surface.blit(overlay, (0, 0))
+
+        panel_rect = pygame.Rect(
+            config.SCREEN_WIDTH // 2 - 240,
+            config.SCREEN_HEIGHT // 2 - 190,
+            480,
+            380,
+        )
+        pygame.draw.rect(
+            surface,
+            config.COLOR_BG_CARD,
+            panel_rect,
+            border_radius=18,
+        )
+        pygame.draw.rect(
+            surface,
+            config.COLOR_PANEL_BORDER,
+            panel_rect,
+            width=2,
+            border_radius=18,
+        )
+
+        if self.exit_confirmation:
+            title = self.game.font_title.render(
+                "SAIR DA BATALHA?",
+                True,
+                config.COLOR_TEXT_GOLD,
+            )
+            message = self.game.font_medium.render(
+                "A campanha atual será encerrada.",
+                True,
+                config.COLOR_TEXT_SECONDARY,
+            )
+            surface.blit(
+                title,
+                title.get_rect(center=(config.SCREEN_WIDTH // 2, 275)),
+            )
+            surface.blit(
+                message,
+                message.get_rect(center=(config.SCREEN_WIDTH // 2, 330)),
+            )
+            self._draw_pause_button(
+                surface,
+                self.confirm_exit_button,
+                "Confirmar",
+            )
+            self._draw_pause_button(
+                surface,
+                self.cancel_exit_button,
+                "Cancelar",
+            )
+            return
+
+        title = self.game.font_title.render(
+            "JOGO PAUSADO",
+            True,
+            config.COLOR_TEXT_GOLD,
+        )
+        message = self.game.font_medium.render(
+            "O combate está pausado.",
+            True,
+            config.COLOR_TEXT_SECONDARY,
+        )
+        surface.blit(
+            title,
+            title.get_rect(center=(config.SCREEN_WIDTH // 2, 270)),
+        )
+        surface.blit(
+            message,
+            message.get_rect(center=(config.SCREEN_WIDTH // 2, 315)),
+        )
+        self._draw_pause_button(
+            surface,
+            self.pause_resume_button,
+            "Retomar",
+        )
+        self._draw_pause_button(
+            surface,
+            self.pause_exit_button,
+            "Sair para o menu principal",
+        )

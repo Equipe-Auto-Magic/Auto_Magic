@@ -30,12 +30,13 @@ end
 
 alt alvo derrotado
     Health -> EventBus: notificar("entidade_morta", alvo)
-    EventBus -> Fury: ao_notificar(evento, alvo)
-    opt aliado derrotado
-        Fury -> Fury: aumenta dano dos aliados vivos
-    end
     EventBus -> StageManager: ao_notificar(evento, alvo)
     StageManager -> StageManager: verifica vitória ou derrota
+    EventBus -> Fury: ao_notificar(evento, alvo)
+    opt aliado novo derrotado e sobreviventes vivos
+        Fury -> Fury: 1 pilha por morte única
+        Fury -> Fury: dano = int(base * 1.25 ** pilhas)
+    end
 end
 
 == Reação manual ==

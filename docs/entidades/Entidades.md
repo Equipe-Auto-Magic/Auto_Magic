@@ -11,15 +11,21 @@ As responsabilidades dos componentes estão descritas em
 ## Aliados
 
 Os perfis de aliados são definidos em [`src/characters.py`](../../src/characters.py)
-e instanciados pelos componentes de entidade. O MVP ainda inicia com Duelist e
-Mage fixos; Hunter está cadastrado, mas não participa da batalha até a fase de
-seleção de equipe.
+e instanciados pelos componentes de entidade. Duelist, Hunter e Mage têm atributos,
+comportamentos e sprites associados. Antes da campanha, o jogador escolhe dois
+personagens distintos; a composição escolhida e a vida dos membros são mantidas
+entre as salas.
 
 | Personagem | Papel e comportamento | Perfil configurado |
 | --- | --- | --- |
 | **Duelist** | Linha de frente corpo a corpo; avança até o inimigo vivo mais próximo. | 240 HP, 18 de dano, velocidade 120 px/s, alcance 45 px e recarga de 1,5 s. |
-| **Hunter** | Atacante rápido à distância, com ataque de alvo único. Ainda não usado na batalha atual. | 120 HP, 9 de dano, velocidade 110 px/s, alcance 300 px e recarga de 1 s. |
-| **Mage** | Conjurador de dano em área; busca o alvo principal dentro do alcance. | 80 HP, 12 de dano, velocidade 90 px/s, alcance 350 px e recarga de 2 s. |
+| **Hunter** | Atacante rápido à distância, com ataque de alvo único. | 120 HP, 9 de dano, velocidade 110 px/s, alcance 300 px e recarga de 1 s. |
+| **Mage** | Conjurador de dano em área; busca o alvo principal dentro do alcance e usa o sprite correspondente. | 80 HP, 12 de dano, velocidade 90 px/s, alcance 350 px e recarga de 2 s. |
+
+Duelist usa os clips `idle`, `move`, `attack`, `hurt` e `dead` definidos em
+`assets/images/Characters/duelist_min.json`. A definição inclui FPS, repetição,
+recortes em uma grade uniforme e uma âncora fixa dos pés. Hunter e Mage carregam
+seus spritesheets, mas por enquanto exibem apenas um quadro estático.
 
 O Mage causa 12 de dano ao alvo principal e 6 aos outros inimigos vivos cujos
 centros estejam a até 135 px do centro do alvo principal. Aliados e inimigos fora
@@ -61,8 +67,12 @@ e ativar um Critical, adicionando 25% do dano do golpe recente. A ação tem rec
 global de 5 segundos e destaca os inimigos com uma janela ativa.
 
 O `StageManager` monta cada sala e configura as equipes oponentes; a `BattleScene`
-atualiza e desenha as entidades e coordena os ataques. A morte de um aliado ativa
-Fúria, aumentando em 25% o dano dos aliados sobreviventes.
+atualiza e desenha as entidades e coordena os ataques. Cada morte aliada concede
+uma pilha de Fúria a cada aliado vivo. As pilhas são multiplicativas e calculadas
+a partir do dano-base (`int(dano_base * 1.25 ** pilhas)`), com arredondamento para
+baixo; a mesma morte só conta uma vez. Como a equipe tem dois membros, no máximo
+uma pilha pode beneficiar o sobrevivente antes do fim da campanha. As pilhas e o
+dano resultante persistem entre salas e reiniciam em uma nova campanha.
 
 ## Observação sobre as classes
 
