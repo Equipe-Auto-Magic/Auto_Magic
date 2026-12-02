@@ -6,6 +6,9 @@ hide empty members
 class Game {
     +current_scene
     +change_scene(new_scene)
+    +_dispatch_events()
+    +_update_fixed_step(dt)
+    +_render_frame()
     +run()
 }
 
@@ -14,6 +17,7 @@ class BaseScene {
     +handle_event(event)
     +update(dt)
     +draw(surface)
+    +cleanup()
 }
 
 class MenuScene {
@@ -94,6 +98,9 @@ class AnimationStateComponent {
     +on_damage()
     +drain_events()
 }
+enum EntityState
+enum StageState
+enum AnimationState
 class SpriteAnimationData
 class AnimationRules
 class ProjectileData
@@ -120,6 +127,12 @@ class DamageEvent {
 }
 
 class BuffDeFuria
+class FuryStackApplied {
+    +ally
+    +stack_count
+    +base_damage
+    +attack_damage
+}
 
 class StageManager {
     +state
@@ -134,7 +147,6 @@ class EnemyFactory
 class RallyOpportunity
 class CriticalOpportunity
 class FloatingText
-object gerenciador_eventos
 
 BaseScene <|-- BattleScene
 BaseScene <|-- MenuScene
@@ -143,7 +155,7 @@ Observador <|.. BattleScene
 Observador <|.. StageManager
 Observador <|.. BuffDeFuria
 
-Game o-- BaseScene : cena atual
+Game o-- BaseScene : cena atual; gerencia ciclo de vida
 MenuScene *-- "2" Button
 MenuScene ..> TeamSelectionScene : abre
 TeamSelectionScene ..> CHARACTER_PROFILES : apresenta opções
@@ -159,6 +171,7 @@ Entity *-- "0..1" AreaAttackComponent
 Entity *-- "0..1" TargetingComponent
 Entity *-- "0..1" AnimationStateComponent
 Entity *-- "0..1" SpriteComponent
+Entity --> EventBus : barramento injetado
 Component <|-- TransformComponent
 Component <|-- HealthComponent
 Component <|-- MovementComponent
@@ -177,6 +190,7 @@ Entity <|-- Warrior
 Entity <|-- Mage
 
 BattleScene o-- "1" StageManager
+BattleScene o-- "1" EventBus : escopo da campanha
 BattleScene o-- "0..*" Entity : aliados e inimigos
 BattleScene o-- "0..*" RallyOpportunity
 BattleScene o-- "0..*" CriticalOpportunity
@@ -190,12 +204,20 @@ EnemyFactory ..> EnemyConfig : cria
 EnemyFactory ..> Entity : instancia
 StageManager --> Entity : acompanha equipes
 BuffDeFuria --> Entity : aplica bônus aos aliados
+BuffDeFuria --> EventBus : publica furia_aplicada
+EventBus ..> FuryStackApplied : notifica
 
-HealthComponent ..> gerenciador_eventos : publica dano_recebido\n e entidade_morta
-gerenciador_eventos o-- EventBus
+HealthComponent ..> EventBus : publica dano_recebido\n e entidade_morta
 EventBus ..> Observador : notifica inscritos
 DamageEvent --> Entity : alvo e atacante
 BattleScene ..> DamageEvent : interpreta dano_recebido
+BattleScene ..> FuryStackApplied : cria feedback visual
+
+note right of EventBus
+  Cada campanha tem seu próprio barramento.
+  As entidades de uma campanha compartilham
+  a mesma instância; não há singleton global.
+end note
 
 note right of Entity
   Herói e inimigos do fluxo atual são montados

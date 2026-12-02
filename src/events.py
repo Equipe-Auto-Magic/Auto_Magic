@@ -4,7 +4,7 @@ Contém a infraestrutura do EventBus, a classe base Observador e as Habilidades 
 """
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
 if TYPE_CHECKING:
     from src.entity import Entity
@@ -20,6 +20,16 @@ class DamageEvent:
     critical_eligible: bool = True
 
 
+@dataclass(frozen=True)
+class FuryStackApplied:
+    """Resultado da regra de Fúria, sem dependência da interface."""
+
+    ally: "Entity"
+    stack_count: int
+    base_damage: int
+    attack_damage: int
+
+
 class Observador(ABC):
     """Interface/Classe Base para todos os Observadores do jogo."""
 
@@ -31,8 +41,9 @@ class Observador(ABC):
 
 class EventBus:
     """
-    Gerenciador Central de Eventos (Subject/Publisher).
-    Permite inscrever, desinscrever e notificar observadores para eventos específicos.
+    Barramento de eventos de escopo explícito (Subject/Publisher).
+
+    A instância pertence a uma campanha ou contexto; não é um singleton global.
     """
 
     def __init__(self):
@@ -53,14 +64,8 @@ class EventBus:
     def notificar(self, evento: str, dados: Any) -> None:
         """Notifica todos os observadores inscritos no evento fornecido."""
         if evento in self._observadores:
-            # Cria cópia superficial para evitar problemas caso um observador se desinscreva durante a notificação
             for obs in list(self._observadores[evento]):
                 obs.ao_notificar(evento, dados)
-
-
-# Instância global do Gerenciador de Eventos
-gerenciador_eventos = EventBus()
-GerenciadorEventos = EventBus  # Alias para compatibilidade
 
 
 class BuffDeFuria(Observador):
@@ -71,14 +76,18 @@ class BuffDeFuria(Observador):
 
     DAMAGE_MULTIPLIER = 1.25
 
-    def __init__(self, time_aliados: list, cena_batalha=None):
+    def __init__(self, time_aliados: Sequence["Entity"], event_bus: EventBus):
         self.time_aliados = time_aliados
-        self.cena_batalha = cena_batalha
+        self.event_bus = event_bus
         self._base_attack_damage = {
             aliado: aliado.attack_damage for aliado in time_aliados
         }
         self._stacks_by_ally = {aliado: 0 for aliado in time_aliados}
         self._processed_deaths = set()
+        self.event_bus.inscrever("entidade_morta", self)
+
+    def cleanup(self) -> None:
+        self.event_bus.desinscrever("entidade_morta", self)
 
     def ao_notificar(self, evento: str, dados: Any) -> None:
         if (
@@ -116,15 +125,12 @@ class BuffDeFuria(Observador):
                 f"{ally_damage} (pilha {stack_count})."
             )
 
-            if self.cena_batalha and hasattr(self.cena_batalha, "floating_texts"):
-                from src.scenes.battle_scene import FloatingText
-                from src import config
-
-                self.cena_batalha.floating_texts.append(
-                    FloatingText(
-                        f"FÚRIA x{stack_count}: ATK {base_damage} -> {ally_damage}",
-                        int(aliado.x) + 10,
-                        int(aliado.y) - 40,
-                        config.COLOR_TEXT_GOLD,
-                    )
+            self.event_bus.notificar(
+                "furia_aplicada",
+                FuryStackApplied(
+                    ally=aliado,
+                    stack_count=stack_count,
+                    base_damage=base_damage,
+                    attack_damage=ally_damage,
                 )
+            )

@@ -14,13 +14,13 @@ from src.entity import (
     TransformComponent,
 )
 from src.effects import MagicOrbEffect
-from src.events import gerenciador_eventos
+from src.events import EventBus
 from src.scenes.battle_scene import BattleScene, CriticalOpportunity
 from src.stage_manager import StageState
 
 
-def make_enemy(name, x, y=100, hp=100):
-    enemy = Entity(name=name, team="inimigo")
+def make_enemy(name, x, y=100, hp=100, event_bus=None):
+    enemy = Entity(name=name, team="inimigo", event_bus=event_bus)
     enemy.add_component(TransformComponent(x=x, y=y))
     enemy.add_component(HealthComponent(max_hp=hp))
     enemy.add_component(TargetingComponent())
@@ -29,6 +29,7 @@ def make_enemy(name, x, y=100, hp=100):
 
 def make_test_scene():
     scene = BattleScene.__new__(BattleScene)
+    scene.event_bus = EventBus()
     scene.stage_manager = SimpleNamespace(state=StageState.COMBATE)
     scene.rally_opportunities = []
     scene.critical_opportunities = []
@@ -36,6 +37,7 @@ def make_test_scene():
     scene.floating_texts = []
     scene.magic_effects = []
     scene.projectiles = []
+    scene.event_bus.inscrever("dano_recebido", scene)
     return scene
 
 
@@ -108,10 +110,17 @@ class CharacterAttackTests(unittest.TestCase):
             ("mage", 12),
         ):
             with self.subTest(identifier=identifier):
-                attacker = create_character(identifier, x=100, y=100)
+                event_bus = EventBus()
+                attacker = create_character(
+                    identifier,
+                    x=100,
+                    y=100,
+                    event_bus=event_bus,
+                )
                 primary = make_enemy(
                     "Primary",
                     x=500 if identifier == "hunter" else 245,
+                    event_bus=event_bus,
                 )
                 attacker.set_opponent_team([primary])
                 attacker.get_component(TargetingComponent).state = "PREPARANDO"
@@ -119,6 +128,7 @@ class CharacterAttackTests(unittest.TestCase):
                 combat.cooldown_timer = combat.cooldown
 
                 scene = BattleScene.__new__(BattleScene)
+                scene.event_bus = event_bus
                 scene.stage_manager = SimpleNamespace(
                     state=StageState.COMBATE,
                     update=lambda dt: None,
@@ -133,7 +143,7 @@ class CharacterAttackTests(unittest.TestCase):
                 scene.projectiles = []
                 scene.is_paused = False
 
-                gerenciador_eventos.inscrever("dano_recebido", scene)
+                event_bus.inscrever("dano_recebido", scene)
                 try:
                     scene.update(0.0)
                     self.assertEqual(primary.current_hp, 100)
@@ -175,7 +185,7 @@ class CharacterAttackTests(unittest.TestCase):
                         )
                         self.assertFalse(scene.magic_effects[0].awaiting_impact)
                 finally:
-                    gerenciador_eventos.desinscrever("dano_recebido", scene)
+                    event_bus.desinscrever("dano_recebido", scene)
 
     def test_duelist_attack_damages_only_its_primary_target(self):
         scene = make_test_scene()
@@ -190,14 +200,16 @@ class CharacterAttackTests(unittest.TestCase):
         self.assertEqual(other.current_hp, 100)
 
     def test_magic_orb_is_cancelled_when_attack_is_interrupted(self):
-        mage = create_character("mage", x=100, y=100)
-        primary = make_enemy("Primary", x=245)
+        event_bus = EventBus()
+        mage = create_character("mage", x=100, y=100, event_bus=event_bus)
+        primary = make_enemy("Primary", x=245, event_bus=event_bus)
         mage.set_opponent_team([primary])
         mage.get_component(TargetingComponent).state = "PREPARANDO"
         combat = mage.get_component(CombatComponent)
         combat.cooldown_timer = combat.cooldown
 
         scene = BattleScene.__new__(BattleScene)
+        scene.event_bus = event_bus
         scene.stage_manager = SimpleNamespace(
             state=StageState.COMBATE,
             update=lambda dt: None,
@@ -222,11 +234,15 @@ class CharacterAttackTests(unittest.TestCase):
 
     def test_mage_area_hits_nearby_enemies_without_splash_criticals(self):
         scene = make_test_scene()
-        mage = create_character("mage", x=0, y=100)
-        primary = make_enemy("Primary", x=250)
-        nearby = make_enemy("Nearby", x=370)
-        outside_radius = make_enemy("Outside", x=420)
-        ally = Entity(name="Ally", team="aliado")
+        mage = create_character("mage", x=0, y=100, event_bus=scene.event_bus)
+        primary = make_enemy("Primary", x=250, event_bus=scene.event_bus)
+        nearby = make_enemy("Nearby", x=370, event_bus=scene.event_bus)
+        outside_radius = make_enemy("Outside", x=420, event_bus=scene.event_bus)
+        ally = Entity(
+            name="Ally",
+            team="aliado",
+            event_bus=scene.event_bus,
+        )
         ally.add_component(TransformComponent(x=370, y=100))
         ally.add_component(HealthComponent(max_hp=100))
         enemies = [primary, nearby, outside_radius]
@@ -234,11 +250,7 @@ class CharacterAttackTests(unittest.TestCase):
         scene.time_aliados = [mage, ally]
         scene.time_inimigos = enemies
 
-        gerenciador_eventos.inscrever("dano_recebido", scene)
-        try:
-            scene._resolve_attack(mage, primary)
-        finally:
-            gerenciador_eventos.desinscrever("dano_recebido", scene)
+        scene._resolve_attack(mage, primary)
 
         self.assertEqual(primary.current_hp, 88)
         self.assertEqual(nearby.current_hp, 94)

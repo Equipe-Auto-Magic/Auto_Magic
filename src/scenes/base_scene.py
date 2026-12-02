@@ -15,6 +15,9 @@ class BaseScene(ABC):
         self.game = game
         self.background = self._load_background()
 
+    def cleanup(self) -> None:
+        """Libera recursos e inscrições de eventos ao deixar a cena."""
+
     def _load_background(self, path=None):
         """Carrega e ajusta a imagem de fundo da cena."""
         try:
@@ -44,12 +47,12 @@ class BaseScene(ABC):
 
     @abstractmethod
     def handle_event(self, event: pygame.event.Event):
-        """Processa eventos de entrada (teclado, mouse, etc)."""
+        """Traduz eventos de entrada em ações da cena."""
 
     @abstractmethod
     def update(self, dt: float):
-        """Atualiza a lógica interna da cena com base no delta time."""
+        """Atualiza a simulação usando o passo fixo fornecido pelo Game."""
 
     @abstractmethod
     def draw(self, surface: pygame.Surface):
-        """Renderiza a cena na superfície fornecida."""
+        """Renderiza o estado atual sem avançar a simulação."""

@@ -1,5 +1,4 @@
 import unittest
-from types import SimpleNamespace
 
 from src.entity import (
     CombatComponent,
@@ -7,11 +6,11 @@ from src.entity import (
     HealthComponent,
     TransformComponent,
 )
-from src.events import BuffDeFuria, gerenciador_eventos
+from src.events import BuffDeFuria, EventBus, FuryStackApplied
 
 
-def make_ally(name, damage):
-    ally = Entity(name=name, team="aliado")
+def make_ally(name, damage, event_bus):
+    ally = Entity(name=name, team="aliado", event_bus=event_bus)
     ally.add_component(TransformComponent(x=0, y=0))
     ally.add_component(HealthComponent(max_hp=10))
     ally.add_component(CombatComponent(dano=damage, alcance=45))
@@ -23,13 +22,20 @@ class FuryTests(unittest.TestCase):
         ally.take_damage(ally.current_hp)
 
     def test_each_allied_death_grants_one_multiplicative_stack_to_survivors(self):
-        first = make_ally("First", 18)
-        second = make_ally("Second", 9)
-        survivor = make_ally("Survivor", 9)
+        event_bus = EventBus()
+        first = make_ally("First", 18, event_bus)
+        second = make_ally("Second", 9, event_bus)
+        survivor = make_ally("Survivor", 9, event_bus)
         allies = [first, second, survivor]
-        battle_scene = SimpleNamespace(floating_texts=[])
-        buff = BuffDeFuria(allies, battle_scene)
-        gerenciador_eventos.inscrever("entidade_morta", buff)
+        applied_stacks = []
+
+        class FuryObserver:
+            def ao_notificar(self, evento, dados):
+                applied_stacks.append(dados)
+
+        observer = FuryObserver()
+        event_bus.inscrever("furia_aplicada", observer)
+        buff = BuffDeFuria(allies, event_bus)
 
         try:
             self.notify_death(first)
@@ -40,43 +46,57 @@ class FuryTests(unittest.TestCase):
             self.assertEqual(second.attack_damage, 11)
             self.assertEqual(survivor.attack_damage, 14)
             self.assertEqual(
-                battle_scene.floating_texts[-1].text,
-                "FÚRIA x2: ATK 9 -> 14",
+                applied_stacks[-1],
+                FuryStackApplied(
+                    ally=survivor,
+                    stack_count=2,
+                    base_damage=9,
+                    attack_damage=14,
+                ),
             )
         finally:
-            gerenciador_eventos.desinscrever("entidade_morta", buff)
+            buff.cleanup()
+            event_bus.desinscrever("furia_aplicada", observer)
 
     def test_repeated_death_notification_does_not_add_an_extra_stack(self):
-        fallen = make_ally("Fallen", 18)
-        survivor = make_ally("Survivor", 9)
-        battle_scene = SimpleNamespace(floating_texts=[])
-        buff = BuffDeFuria([fallen, survivor], battle_scene)
-        gerenciador_eventos.inscrever("entidade_morta", buff)
+        event_bus = EventBus()
+        fallen = make_ally("Fallen", 18, event_bus)
+        survivor = make_ally("Survivor", 9, event_bus)
+        applied_stacks = []
+
+        class FuryObserver:
+            def ao_notificar(self, evento, dados):
+                applied_stacks.append(dados)
+
+        observer = FuryObserver()
+        event_bus.inscrever("furia_aplicada", observer)
+        buff = BuffDeFuria([fallen, survivor], event_bus)
 
         try:
             fallen.take_damage(fallen.current_hp)
             self.assertEqual(survivor.attack_damage, 11)
 
-            gerenciador_eventos.notificar("entidade_morta", fallen)
+            event_bus.notificar("entidade_morta", fallen)
 
             self.assertEqual(survivor.attack_damage, 11)
-            self.assertEqual(len(battle_scene.floating_texts), 1)
+            self.assertEqual(len(applied_stacks), 1)
         finally:
-            gerenciador_eventos.desinscrever("entidade_morta", buff)
+            buff.cleanup()
+            event_bus.desinscrever("furia_aplicada", observer)
 
     def test_enemy_death_does_not_trigger_fury(self):
-        ally = make_ally("Ally", 9)
-        enemy = Entity(name="Enemy", team="inimigo")
+        event_bus = EventBus()
+        ally = make_ally("Ally", 9, event_bus)
+        enemy = Entity(name="Enemy", team="inimigo", event_bus=event_bus)
         enemy.add_component(HealthComponent(max_hp=10))
-        buff = BuffDeFuria([ally])
-        gerenciador_eventos.inscrever("entidade_morta", buff)
+        buff = BuffDeFuria([ally], event_bus)
 
         try:
             enemy.take_damage(enemy.current_hp)
 
             self.assertEqual(ally.attack_damage, 9)
         finally:
-            gerenciador_eventos.desinscrever("entidade_morta", buff)
+            buff.cleanup()
 
 
 if __name__ == "__main__":

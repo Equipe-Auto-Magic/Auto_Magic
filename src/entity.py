@@ -10,20 +10,22 @@ from typing import Dict, Type, TypeVar, Optional, Any, List, Union
 import pygame
 from src import config
 from src.animation_data import AnimationRules, SpriteAnimationData
-from src.events import gerenciador_eventos
+from src.events import EventBus
 
 T = TypeVar('T', bound='Component')
 
 
-class EntityState:
+class EntityState(str, Enum):
     """
-    Constantes dos Estados da Entidade (Máquina de Estados).
-    Também orienta a seleção de animações do SpriteComponent.
+    Estados da lógica de combate, distintos da FSM de apresentação.
     """
-    ANDANDO = "ANDANDO"         # Movendo-se até alcançar o range
-    PREPARANDO = "PREPARANDO"   # No alcance, aguardando o timer/cooldown do ataque recarregar
-    ATACANDO = "ATACANDO"       # Instante do disparo do dano / golpe
-    MORTO = "MORTO"             # HP <= 0, fora de combate
+    ANDANDO = "ANDANDO"
+    PREPARANDO = "PREPARANDO"
+    ATACANDO = "ATACANDO"
+    MORTO = "MORTO"
+
+    def __str__(self) -> str:
+        return self.value
 
 
 class Component:
@@ -45,9 +47,16 @@ class Entity:
     Entidade base do jogo estruturada puramente como contêiner de componentes.
     Elimina classes monolíticas pesadas e desacopla renderização e regras de combate.
     """
-    def __init__(self, name: str = "Entidade", team: str = "aliado"):
+    def __init__(
+        self,
+        name: str = "Entidade",
+        team: str = "aliado",
+        *,
+        event_bus: Optional[EventBus] = None,
+    ):
         self.name: str = name
         self.team: str = team
+        self.event_bus = event_bus if event_bus is not None else EventBus()
         self._components: Dict[Type[Component], Component] = {}
 
     def add_component(self, component: Component) -> 'Entity':
@@ -174,7 +183,7 @@ class Entity:
         return combat.attack_range if combat else 0.0
 
     @property
-    def state(self) -> str:
+    def state(self) -> EntityState:
         """Consulta o estado unificado da máquina de estados."""
         health = self.get_component(HealthComponent)
         if health and not health.is_alive():
@@ -190,17 +199,10 @@ class Entity:
         targeting = self.get_component(TargetingComponent)
         if targeting:
             # Aceita formatos maiúsculos ou minúsculos mantendo normalização
-            norm = val.upper()
-            if norm in (EntityState.ANDANDO, "ANDANDO"):
-                targeting.state = EntityState.ANDANDO
-            elif norm in (EntityState.PREPARANDO, "PREPARANDO"):
-                targeting.state = EntityState.PREPARANDO
-            elif norm in (EntityState.ATACANDO, "ATACANDO"):
-                targeting.state = EntityState.ATACANDO
-            elif norm in (EntityState.MORTO, "MORTO"):
-                targeting.state = EntityState.MORTO
-            else:
-                targeting.state = val
+            try:
+                targeting.state = EntityState(val.upper())
+            except ValueError:
+                raise ValueError(f"Estado de combate desconhecido: {val}") from None
 
     @property
     def target(self) -> Optional['Entity']:
@@ -367,7 +369,7 @@ class HealthComponent(Component):
         self.current_hp -= damage_taken
         if damage_taken > 0 and self.entity is not None:
             from src.events import DamageEvent
-            gerenciador_eventos.notificar(
+            self.entity.event_bus.notificar(
                 "dano_recebido",
                 DamageEvent(
                     target=self.entity,
@@ -379,8 +381,7 @@ class HealthComponent(Component):
         if self.current_hp <= 0:
             self.state = EntityState.MORTO
             if self.entity is not None:
-                # Gatilho de Evento (Emissor): notifica a morte da entidade dona
-                gerenciador_eventos.notificar("entidade_morta", self.entity)
+                self.entity.event_bus.notificar("entidade_morta", self.entity)
         return damage_taken
 
     def heal(self, amount: int) -> int:
@@ -504,8 +505,19 @@ class TargetingComponent(Component):
         super().__init__()
         self.opponent_team: List[Entity] = opponent_team if opponent_team is not None else []
         self.target: Optional[Entity] = None
-        self.state: str = EntityState.ANDANDO
+        self.state = EntityState.ANDANDO
         self.target_preference = target_preference
+
+    @property
+    def state(self) -> EntityState:
+        return self._state
+
+    @state.setter
+    def state(self, value: EntityState | str) -> None:
+        try:
+            self._state = EntityState(value)
+        except ValueError:
+            raise ValueError(f"Estado de combate desconhecido: {value}") from None
 
     def set_opponent_team(self, team: List[Entity]) -> None:
         self.opponent_team = team
@@ -1318,7 +1330,7 @@ class SpriteComponent(Component):
             state_icon = "⚔ ATACANDO"
             state_color = config.COLOR_STATE_ATTACKING
         else:
-            state_icon = current_state
+            state_icon = current_state.value
             state_color = config.COLOR_TEXT_GOLD
 
         state_surf = font_small.render(state_icon, True, state_color)
@@ -1392,9 +1404,10 @@ def criar_guerreiro(name: str, max_hp: int, attack_damage: int, x: float, y: flo
                     attack_cooldown: float = config.ATTACK_COOLDOWN_DEFAULT,
                     default_direction: float = 1.0,
                     team: str = "aliado",
-                    opponent_team: Optional[List[Entity]] = None) -> Entity:
+                    opponent_team: Optional[List[Entity]] = None,
+                    event_bus: Optional[EventBus] = None) -> Entity:
     """Instancia uma Entity vazia e adiciona os componentes do Guerreiro."""
-    entidade = Entity(name=name, team=team)
+    entidade = Entity(name=name, team=team, event_bus=event_bus)
     entidade.add_component(TransformComponent(x=x, y=y, width=100, height=140))
     entidade.add_component(HealthComponent(max_hp=max_hp))
     entidade.add_component(MovementComponent(speed=speed, default_direction=default_direction))
@@ -1411,9 +1424,10 @@ def criar_mago(name: str, max_hp: int, attack_damage: int, x: float, y: float,
                attack_cooldown: float = 2.0,
                default_direction: float = 1.0,
                team: str = "aliado",
-               opponent_team: Optional[List[Entity]] = None) -> Entity:
+               opponent_team: Optional[List[Entity]] = None,
+               event_bus: Optional[EventBus] = None) -> Entity:
     """Instancia uma Entity vazia e adiciona os componentes do Mago."""
-    entidade = Entity(name=name, team=team)
+    entidade = Entity(name=name, team=team, event_bus=event_bus)
     entidade.add_component(TransformComponent(x=x, y=y, width=100, height=140))
     entidade.add_component(HealthComponent(max_hp=max_hp))
     entidade.add_component(MovementComponent(speed=speed, default_direction=default_direction))
@@ -1433,8 +1447,9 @@ class Warrior(Entity):
                  attack_cooldown: float = config.ATTACK_COOLDOWN_DEFAULT,
                  default_direction: float = 1.0,
                  team: str = "aliado",
-                 opponent_team: Optional[List[Entity]] = None, **kwargs):
-        super().__init__(name=name, team=team)
+                 opponent_team: Optional[List[Entity]] = None,
+                 event_bus: Optional[EventBus] = None, **kwargs):
+        super().__init__(name=name, team=team, event_bus=event_bus)
         self.add_component(TransformComponent(x=x, y=y, width=100, height=140))
         self.add_component(HealthComponent(max_hp=max_hp))
         self.add_component(MovementComponent(speed=speed, default_direction=default_direction))
@@ -1452,8 +1467,9 @@ class Mage(Entity):
                  attack_cooldown: float = 2.0,
                  default_direction: float = 1.0,
                  team: str = "aliado",
-                 opponent_team: Optional[List[Entity]] = None, **kwargs):
-        super().__init__(name=name, team=team)
+                 opponent_team: Optional[List[Entity]] = None,
+                 event_bus: Optional[EventBus] = None, **kwargs):
+        super().__init__(name=name, team=team, event_bus=event_bus)
         self.add_component(TransformComponent(x=x, y=y, width=100, height=140))
         self.add_component(HealthComponent(max_hp=max_hp))
         self.add_component(MovementComponent(speed=speed, default_direction=default_direction))

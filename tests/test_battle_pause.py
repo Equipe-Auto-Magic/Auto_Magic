@@ -116,6 +116,27 @@ class BattlePauseTests(unittest.TestCase):
             config.COLOR_BUTTON_IDLE,
         )
 
+    def test_battle_entities_share_a_campaign_scoped_event_bus(self):
+        other_scene = BattleScene(
+            self.game,
+            team_ids=("duelist", "mage"),
+        )
+        self.addCleanup(other_scene.cleanup)
+
+        self.assertTrue(
+            all(
+                entity.event_bus is self.scene.event_bus
+                for entity in self.scene.todas_entidades()
+            )
+        )
+        self.assertIsNot(self.scene.event_bus, other_scene.event_bus)
+        self.assertTrue(
+            all(
+                entity.event_bus is other_scene.event_bus
+                for entity in other_scene.todas_entidades()
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

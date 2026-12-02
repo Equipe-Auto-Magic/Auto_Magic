@@ -39,9 +39,28 @@ class Game:
 
     def change_scene(self, new_scene):
         """Altera a cena atual do jogo."""
-        if hasattr(self.current_scene, "cleanup"):
-            self.current_scene.cleanup()
+        self.current_scene.cleanup()
         self.current_scene = new_scene
+
+    def _dispatch_events(self) -> bool:
+        """Encaminha o lote de entrada apenas à cena ativa no início do lote."""
+        scene_at_dispatch_start = self.current_scene
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                self.is_running = False
+                break
+            if self.current_scene is scene_at_dispatch_start:
+                scene_at_dispatch_start.handle_event(event)
+        return self.is_running
+
+    def _update_fixed_step(self, dt: float) -> None:
+        """Executa um passo de simulação na cena atualmente ativa."""
+        self.current_scene.update(dt)
+
+    def _render_frame(self) -> None:
+        """Desenha a cena atual e apresenta o quadro."""
+        self.current_scene.draw(self.screen)
+        self.window.flip()
 
     def run(self):
         """Loop principal com atualização de lógica em passo fixo de 60 FPS."""
@@ -54,17 +73,7 @@ class Game:
                 elapsed = self.clock.tick(config.FPS) / 1000.0
                 lag += elapsed
 
-                # Eventos de fechamento continuam globais; os demais só pertencem
-                # à cena ativa no início deste lote.
-                scene_at_dispatch_start = self.current_scene
-                for event in pygame.event.get():
-                    if event.type == pygame.QUIT:
-                        self.is_running = False
-                        break
-                    if self.current_scene is scene_at_dispatch_start:
-                        scene_at_dispatch_start.handle_event(event)
-
-                if not self.is_running:
+                if not self._dispatch_events():
                     break
 
                 # Limita catch-up e descarta passos vencidos para evitar recuperação
@@ -74,20 +83,17 @@ class Game:
                     lag >= fixed_dt
                     and update_steps < self.MAX_CATCH_UP_STEPS_PER_FRAME
                 ):
-                    self.current_scene.update(fixed_dt)
+                    self._update_fixed_step(fixed_dt)
                     lag -= fixed_dt
                     update_steps += 1
 
                 if lag >= fixed_dt:
                     lag %= fixed_dt
 
-                # Renderização
-                self.current_scene.draw(self.screen)
-                self.window.flip()
+                self._render_frame()
         finally:
             try:
-                if hasattr(self.current_scene, "cleanup"):
-                    self.current_scene.cleanup()
+                self.current_scene.cleanup()
             finally:
                 try:
                     self.window.destroy()

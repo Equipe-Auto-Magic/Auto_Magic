@@ -5,6 +5,7 @@ from typing import Dict, List, Optional
 
 from src import config
 from src.animation_data import load_animation_data, load_animation_rules
+from src.events import EventBus
 from src.entity import (
     AnimationStateComponent,
     AreaAttackComponent,
@@ -97,6 +98,8 @@ def create_character(
     x: float,
     y: float,
     opponent_team: Optional[List[Entity]] = None,
+    *,
+    event_bus: Optional[EventBus] = None,
 ) -> Entity:
     """Cria um aliado a partir de um perfil registrado."""
     try:
@@ -131,7 +134,11 @@ def create_character(
             ),
         )
 
-    character = Entity(name=profile.display_name, team="aliado")
+    character = Entity(
+        name=profile.display_name,
+        team="aliado",
+        event_bus=event_bus,
+    )
     character.add_component(TransformComponent(x=x, y=y, width=100, height=140))
     character.add_component(HealthComponent(max_hp=profile.max_hp))
     character.add_component(MovementComponent(speed=profile.speed, default_direction=1.0))

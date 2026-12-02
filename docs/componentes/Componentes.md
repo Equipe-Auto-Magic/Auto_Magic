@@ -52,13 +52,15 @@ desenhados com formas e cores e não usam a FSM visual dos aliados.
    `disparo` do Hunter cria um projétil parabólico; a `BattleScene` aplica o dano
    quando a flecha chega ao alvo. Um Critical válido cria uma flecha penetrante
    visual sem alterar o dano bônus imediato.
-7. Como observadora de `dano_recebido`, a `BattleScene` registra janelas de reação:
+7. As entidades da campanha compartilham um `EventBus` de escopo local, injetado
+   na criação; entidades isoladas recebem seu próprio barramento. Como observadora
+   de `dano_recebido`, a `BattleScene` registra janelas de reação:
    o jogador pode clicar no aliado ferido para ativar Rally ou no inimigo atingido
    para ativar Critical. O evento registra o resultado do dano, mas não delega a
    alteração de vida ao observador.
-8. `BuffDeFuria` observa `entidade_morta`. Cada aliado derrotado concede uma pilha
-   multiplicativa de 25% aos aliados vivos, calculada a partir do dano-base para
-   evitar deriva de arredondamento.
+8. `BuffDeFuria` observa `entidade_morta` e aplica apenas a regra de combate.
+   Publica `furia_aplicada`; a `BattleScene` converte esse resultado em texto
+   flutuante. A regra não conhece a cena nem a interface.
 
 ## Composição e coordenação
 
@@ -73,8 +75,15 @@ explicativo: não corresponde a três componentes ou classes agregadoras no cód
 A `BattleScene` coordena o ciclo da batalha e observa os eventos de dano para
 registrar as reações. O `StageManager` observa mortes para verificar vitória,
 derrota e progressão de salas. Cada componente mantém sua responsabilidade
-específica; o EventBus comunica resultados sem fazer os componentes conhecerem
-diretamente esses sistemas.
+específica; o barramento local comunica resultados sem fazer os componentes
+conhecerem diretamente esses sistemas. A cena desinscreve seus observadores e
+o gerenciador ao executar `cleanup`.
+
+O `EventBus` entrega notificações síncronas aos observadores inscritos, usando um
+snapshot da lista durante a entrega para tolerar inscrições ou remoções feitas por
+um callback. A regra de Fúria publica um resultado de domínio (`FuryStackApplied`);
+a cena decide como apresentá-lo. Isso evita que a regra de combate dependa de
+`BattleScene` ou de elementos gráficos.
 
 ## Referências no código
 

@@ -4,19 +4,23 @@ Implementa o padrão Observer para reagir a 'entidade_morta', controla estados
 de COMBATE, TRANSICAO, FASE_CONCLUIDA, JOGO_CONCLUIDO e DERROTA sem transições duplas.
 """
 import random
+from enum import Enum
 from typing import List, Optional
 from src import config
-from src.events import Observador, gerenciador_eventos
+from src.events import EventBus, Observador
 from src.stage_data import StageConfig, RoomConfig, EnemyFactory, get_default_stages
 from src.entity import Entity
 
 
-class StageState:
+class StageState(str, Enum):
     COMBATE = "COMBATE"
     TRANSICAO = "TRANSICAO"
     FASE_CONCLUIDA = "FASE_CONCLUIDA"
     JOGO_CONCLUIDO = "JOGO_CONCLUIDO"
     DERROTA = "DERROTA"
+
+    def __str__(self) -> str:
+        return self.value
 
 
 class StageManager(Observador):
@@ -33,10 +37,17 @@ class StageManager(Observador):
     - Se desinscrever no cleanup para não vazar observers.
     """
 
-    def __init__(self, time_aliados: List[Entity], time_inimigos: List[Entity], scene):
+    def __init__(
+        self,
+        time_aliados: List[Entity],
+        time_inimigos: List[Entity],
+        scene,
+        event_bus: EventBus,
+    ):
         self.time_aliados = time_aliados
         self.time_inimigos = time_inimigos
         self.scene = scene
+        self.event_bus = event_bus
 
         # Configuração de fases (Data-Driven)
         self.stages: List[StageConfig] = get_default_stages()
@@ -44,7 +55,7 @@ class StageManager(Observador):
         self.current_room_idx: int = 0
 
         # Máquina de estados
-        self.state: str = StageState.COMBATE
+        self.state = StageState.COMBATE
 
         # Temporizadores para transições
         self.transition_timer: float = 0.0
@@ -59,14 +70,14 @@ class StageManager(Observador):
         self.result_color = config.COLOR_TEXT_PRIMARY
 
         # Inscreve-se no EventBus para reagir à morte de entidades
-        gerenciador_eventos.inscrever("entidade_morta", self)
+        self.event_bus.inscrever("entidade_morta", self)
 
         # Inicia a primeira sala
         self._iniciar_sala_atual(is_first_room=True)
 
     def cleanup(self):
         """Desinscreve o gerenciador do EventBus para evitar acúmulo de observers."""
-        gerenciador_eventos.desinscrever("entidade_morta", self)
+        self.event_bus.desinscrever("entidade_morta", self)
 
     # ------------------------------------------------------------------
     # Propriedades de conveniência
@@ -145,7 +156,12 @@ class StageManager(Observador):
         room_cfg = self.current_room
         base_enemy_x = config.SCREEN_WIDTH - 80 - 100
         for enemy_cfg in room_cfg.enemies:
-            inimigo = EnemyFactory.create_enemy(enemy_cfg, base_x=base_enemy_x, base_y=base_ground_y)
+            inimigo = EnemyFactory.create_enemy(
+                enemy_cfg,
+                base_x=base_enemy_x,
+                base_y=base_ground_y,
+                event_bus=self.event_bus,
+            )
             self.time_inimigos.append(inimigo)
 
         # 4. Atualiza as referências mútuas de oponentes
@@ -220,7 +236,7 @@ class StageManager(Observador):
             self.transition_timer = config.STAGE_TRANSITION_DELAY
             self.status_message = f"Fase {self.current_stage.stage_number} Concluida! Avancando..."
             print(f"\n[FASE CONCLUIDA] Fase {self.current_stage.stage_number} finalizada! Disparando evento 'fase_concluida'...")
-            gerenciador_eventos.notificar("fase_concluida", {
+            self.event_bus.notificar("fase_concluida", {
                 "stage": self.current_stage,
                 "stage_number": self.current_stage.stage_number,
                 "aliados": self.time_aliados

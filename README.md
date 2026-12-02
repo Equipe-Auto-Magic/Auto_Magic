@@ -141,8 +141,15 @@ python -m unittest discover -s tests -v
 │   └── sgdd/
 │       └── SGDD_Auto_Magic.md
 ├── tests/
+│   ├── test_animation_data.py
+│   ├── test_battle_pause.py
 │   ├── test_character_catalog.py
-│   └── test_magic_effects.py
+│   ├── test_duelist_animations.py
+│   ├── test_fury.py
+│   ├── test_game_loop.py
+│   ├── test_gameplay_reactions.py
+│   ├── test_magic_effects.py
+│   └── test_team_selection.py
 └── src/
     ├── animation_data.py
     ├── characters.py
@@ -180,6 +187,29 @@ python -m unittest discover -s tests -v
   descrevem as animações dos três aliados e `regras_animacao.json` compartilha
   prioridades, interrupções e fade.
 
-O loop principal usa atualizações de lógica em passo fixo de 1/60 segundo e limita
-a renderização a 60 FPS. O jogo é local e para um jogador; multiplayer, contas,
-ranking online e publicação em redes sociais estão fora do escopo atual.
+## Estrutura de execução e arquitetura
+
+- `Game` separa despacho de eventos de entrada, atualização de simulação e
+  renderização. A lógica roda em passo fixo de 1/60 s, com até cinco passos de
+  recuperação por quadro; a renderização é limitada a 60 FPS. Fechar a janela é
+  tratado globalmente, enquanto cada lote de entrada pertence à cena ativa no
+  início do despacho.
+- Cada cena implementa `handle_event`, `update`, `draw` e `cleanup`. Entrada muda
+  intenções, `update` avança a simulação e `draw` apenas apresenta o estado atual.
+  `cleanup` encerra inscrições e recursos antes da troca de cena ou do shutdown.
+- As unidades usam composição de componentes (Entity-Component), adequada à escala
+  atual do jogo, sem impor uma ECS data-oriented com armazenamento em arrays ou
+  scheduler geral. `Entity` coordena ciclo de vida de componentes; componentes
+  guardam responsabilidades de transformação, vida, movimento, combate, alvo e
+  apresentação.
+- Estados de combate (`EntityState`), progressão (`StageState`) e animação
+  (`AnimationState`) são distintos e tipados. A FSM visual é orientada pelos JSONs
+  dos personagens e por regras compartilhadas; a FSM de campanha controla combate,
+  transição, vitória e derrota.
+- Cada campanha cria um `EventBus` próprio, compartilhado pelas entidades e pelos
+  observadores daquele combate. Não há singleton global. `BuffDeFuria` aplica a
+  regra de dano e publica o resultado; a cena converte o evento em feedback visual.
+  Observadores são desinscritos no `cleanup`.
+
+O jogo é local e para um jogador; multiplayer, contas, ranking online e publicação
+em redes sociais estão fora do escopo atual.

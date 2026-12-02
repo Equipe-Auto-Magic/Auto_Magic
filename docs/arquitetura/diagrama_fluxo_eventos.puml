@@ -7,7 +7,7 @@ participant "BattleScene" as BattleScene
 participant "Atacante" as Attacker
 participant "Alvo" as Target
 participant "HealthComponent\n(do alvo)" as Health
-participant "EventBus global" as EventBus
+participant "EventBus da campanha" as EventBus
 participant "StageManager\n(Observador)" as StageManager
 participant "BuffDeFuria\n(Observador)" as Fury
 
@@ -50,6 +50,8 @@ alt alvo derrotado
     opt aliado novo derrotado e sobreviventes vivos
         Fury -> Fury: 1 pilha por morte única
         Fury -> Fury: dano = int(base * 1.25 ** pilhas)
+        Fury -> EventBus: notificar("furia_aplicada", resultado)
+        EventBus -> BattleScene: cria texto flutuante
     end
 end
 
@@ -84,5 +86,7 @@ end note
 note over BattleScene,StageManager
   BattleScene observa dano para criar janelas de reação.
   StageManager observa mortes para decidir o estado da sala.
+  Cada campanha possui seu próprio EventBus; ao sair da cena,
+  os observadores são desinscritos explicitamente.
 end note
 @enduml

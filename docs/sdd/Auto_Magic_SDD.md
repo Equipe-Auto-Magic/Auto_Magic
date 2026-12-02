@@ -285,6 +285,23 @@ definidos; esgotamento e expiração têm testes.
   o ponto de entrada decide o término do processo.
 - `BaseScene` exige em tempo de instanciação implementações de `handle_event`,
   `update` e `draw`.
+- O contrato de cena inclui `cleanup`, chamado na troca de cena e ao encerrar o
+  jogo, para liberar inscrições e recursos próprios.
+- `Game` mantém fases separadas para despacho de eventos, passos fixos de simulação
+  e renderização; `draw` não avança a lógica. O catch-up é limitado a cinco passos.
+
+### Componentes, eventos e máquinas de estado
+
+- As entidades usam composição de componentes, não herança por tipo de personagem.
+  O desenho atual é Entity-Component orientado a objetos, não uma ECS data-oriented
+  com armazenamento em arrays ou scheduler genérico.
+- `EntityState`, `StageState` e `AnimationState` representam, respectivamente,
+  estados de combate, progressão da campanha e apresentação. Os estados são
+  tipados; dados dos clips e regras de interrupção permanecem nos JSONs.
+- Cada campanha cria e injeta um `EventBus` compartilhado apenas por suas entidades
+  e observadores. `BuffDeFuria` mantém a regra de combate sem dependência da cena e
+  publica `furia_aplicada` para a apresentação. Não existe barramento singleton no
+  fluxo do jogo.
 
 ### Animações dos aliados orientadas por dados
 

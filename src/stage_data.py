@@ -5,6 +5,7 @@ Permite definir estruturas completas de estágios e salas sem instanciar inimigo
 from dataclasses import dataclass, field
 from typing import List, Optional
 from src import config
+from src.events import EventBus
 from src.entity import (
     Entity,
     TransformComponent,
@@ -54,7 +55,13 @@ class EnemyFactory:
     """Fábrica para instanciar inimigos apenas quando a sala for iniciada usando o Padrão de Componentes."""
 
     @staticmethod
-    def create_enemy(cfg: EnemyConfig, base_x: int = 0, base_y: int = config.GROUND_Y) -> Entity:
+    def create_enemy(
+        cfg: EnemyConfig,
+        base_x: int = 0,
+        base_y: int = config.GROUND_Y,
+        *,
+        event_bus: Optional[EventBus] = None,
+    ) -> Entity:
         """Cria uma Entity vazia e acopla seus componentes de dados, lógica e renderização."""
         pos_x = base_x + cfg.offset_x
         pos_y = base_y + cfg.offset_y
@@ -73,7 +80,11 @@ class EnemyFactory:
             attack_range = config.MAGE_ATTACK_RANGE if is_mage else config.WARRIOR_ATTACK_RANGE
 
         # Instanciação modular por componentes
-        inimigo = Entity(name=cfg.name, team="inimigo")
+        inimigo = Entity(
+            name=cfg.name,
+            team="inimigo",
+            event_bus=event_bus,
+        )
         inimigo.add_component(TransformComponent(x=pos_x, y=pos_y, width=100, height=140))
         inimigo.add_component(HealthComponent(max_hp=cfg.max_hp))
         inimigo.add_component(MovementComponent(speed=speed, default_direction=-1.0))

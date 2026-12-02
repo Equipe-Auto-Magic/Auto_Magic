@@ -5,6 +5,7 @@ import pygame
 
 from src import config
 from src.entity import (
+    EntityState,
     Entity,
     HealthComponent,
     MovementComponent,
@@ -12,7 +13,7 @@ from src.entity import (
     TargetingComponent,
     TransformComponent,
 )
-from src.events import gerenciador_eventos
+from src.events import EventBus
 from src.scenes.battle_scene import (
     BattleScene,
     CriticalOpportunity,
@@ -22,8 +23,8 @@ from src.stage_data import get_default_stages
 from src.stage_manager import StageState
 
 
-def make_entity(name, team, hp, x):
-    entity = Entity(name=name, team=team)
+def make_entity(name, team, hp, x, event_bus=None):
+    entity = Entity(name=name, team=team, event_bus=event_bus)
     entity.add_component(TransformComponent(x=x, y=100))
     entity.add_component(HealthComponent(max_hp=hp))
     entity.add_component(TargetingComponent())
@@ -32,6 +33,7 @@ def make_entity(name, team, hp, x):
 
 def make_scene():
     scene = BattleScene.__new__(BattleScene)
+    scene.event_bus = EventBus()
     scene.stage_manager = SimpleNamespace(state=StageState.COMBATE)
     scene.is_paused = False
     scene.rally_opportunities = []
@@ -44,6 +46,38 @@ def make_scene():
 
 
 class ReactionMechanicsTests(unittest.TestCase):
+    def test_combat_state_rejects_unknown_values(self):
+        entity = make_entity("Herói", "aliado", hp=100, x=100)
+
+        entity.state = "PREPARANDO"
+
+        self.assertIs(entity.state, EntityState.PREPARANDO)
+        self.assertEqual(str(entity.state), "PREPARANDO")
+        with self.assertRaisesRegex(ValueError, "Estado de combate desconhecido"):
+            entity.state = "CASTING"
+
+    def test_damage_events_do_not_cross_event_bus_scopes(self):
+        first_bus = EventBus()
+        second_bus = EventBus()
+        observed_events = []
+
+        class DamageObserver:
+            def ao_notificar(self, evento, dados):
+                observed_events.append(dados)
+
+        first_bus.inscrever("dano_recebido", DamageObserver())
+        target = make_entity(
+            "Herói",
+            "aliado",
+            hp=10,
+            x=100,
+            event_bus=second_bus,
+        )
+
+        target.take_damage(5)
+
+        self.assertEqual(observed_events, [])
+
     def test_entities_do_not_move_during_battle_transitions(self):
         scene = make_scene()
         scene.stage_manager.state = StageState.TRANSICAO
@@ -61,15 +95,19 @@ class ReactionMechanicsTests(unittest.TestCase):
 
     def test_damage_event_creates_reaction_opportunities(self):
         scene = make_scene()
-        ally = make_entity("Herói", "aliado", hp=100, x=100)
-        enemy = make_entity("Goblin", "inimigo", hp=50, x=500)
-        gerenciador_eventos.inscrever("dano_recebido", scene)
+        ally = make_entity(
+            "Herói", "aliado", hp=100, x=100, event_bus=scene.event_bus
+        )
+        enemy = make_entity(
+            "Goblin", "inimigo", hp=50, x=500, event_bus=scene.event_bus
+        )
+        scene.event_bus.inscrever("dano_recebido", scene)
 
         try:
             ally.take_damage(20, attacker=enemy)
             enemy.take_damage(12, attacker=ally)
         finally:
-            gerenciador_eventos.desinscrever("dano_recebido", scene)
+            scene.event_bus.desinscrever("dano_recebido", scene)
 
         self.assertEqual(ally.current_hp, 80)
         self.assertEqual(len(scene.rally_opportunities), 1)
@@ -88,16 +126,21 @@ class ReactionMechanicsTests(unittest.TestCase):
                 self.events.append(dados)
 
         observer = DamageObserver()
-        target = make_entity("Herói", "aliado", hp=10, x=100)
-        source = make_entity("Goblin", "inimigo", hp=50, x=500)
-        gerenciador_eventos.inscrever("dano_recebido", observer)
+        event_bus = EventBus()
+        target = make_entity(
+            "Herói", "aliado", hp=10, x=100, event_bus=event_bus
+        )
+        source = make_entity(
+            "Goblin", "inimigo", hp=50, x=500, event_bus=event_bus
+        )
+        event_bus.inscrever("dano_recebido", observer)
 
         try:
             self.assertEqual(target.take_damage(20, attacker=source), 10)
             self.assertEqual(target.take_damage(1, attacker=source), 0)
             self.assertEqual(target.take_damage(0, attacker=source), 0)
         finally:
-            gerenciador_eventos.desinscrever("dano_recebido", observer)
+            event_bus.desinscrever("dano_recebido", observer)
 
         self.assertEqual(len(observer.events), 1)
         self.assertEqual(observer.events[0].amount, 10)

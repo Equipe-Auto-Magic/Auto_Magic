@@ -15,7 +15,13 @@ from src.entity import (
 )
 from src.effects import ArrowProjectileEffect, MagicOrbEffect
 from src.scenes.base_scene import BaseScene
-from src.events import DamageEvent, Observador, gerenciador_eventos, BuffDeFuria
+from src.events import (
+    BuffDeFuria,
+    DamageEvent,
+    EventBus,
+    FuryStackApplied,
+    Observador,
+)
 from src.stage_manager import StageManager, StageState
 
 
@@ -68,11 +74,17 @@ class BattleScene(BaseScene, Observador):
         ground_y = config.GROUND_Y
 
         # --- Sistema de Grupos / Times (Facções) ---
+        self.event_bus = EventBus()
         self.time_aliados = []
         self.time_inimigos = []
         self.rally_opportunities = []
         self.critical_opportunities = []
         self.critical_cooldown_timer = 0.0
+        self.floating_texts = []
+        self.magic_effects = []
+        self.projectiles = []
+        self.is_paused = False
+        self.exit_confirmation = False
 
         # Os personagens escolhidos persistem como instâncias durante a campanha.
         self.time_aliados.extend(
@@ -80,25 +92,22 @@ class BattleScene(BaseScene, Observador):
                 identifier,
                 x=180 - index * 120,
                 y=ground_y + (index % 2) * 10,
+                event_bus=self.event_bus,
             )
             for index, identifier in enumerate(team_ids)
         )
 
-        # 2. Habilidade Passiva (Padrão Observer): BuffDeFuria
-        self.buff_furia = BuffDeFuria(self.time_aliados, self)
-
         # 3. Gerenciador de Fases e Salas (cria inimigos sob demanda e controla progressão)
-        self.stage_manager = StageManager(self.time_aliados, self.time_inimigos, self)
+        self.stage_manager = StageManager(
+            self.time_aliados,
+            self.time_inimigos,
+            self,
+            self.event_bus,
+        )
 
-        gerenciador_eventos.inscrever("dano_recebido", self)
-        gerenciador_eventos.inscrever("entidade_morta", self.buff_furia)
-
-        # Lista de textos flutuantes de dano
-        self.floating_texts = []
-        self.magic_effects = []
-        self.projectiles = []
-        self.is_paused = False
-        self.exit_confirmation = False
+        self.buff_furia = BuffDeFuria(self.time_aliados, self.event_bus)
+        self.event_bus.inscrever("dano_recebido", self)
+        self.event_bus.inscrever("furia_aplicada", self)
 
         center_x = config.SCREEN_WIDTH // 2
         self.pause_resume_button = pygame.Rect(center_x - 150, 365, 300, 58)
@@ -109,8 +118,10 @@ class BattleScene(BaseScene, Observador):
     def cleanup(self):
         """Limpa inscrições de observadores para evitar retenção de referências."""
         if hasattr(self, 'buff_furia'):
-            gerenciador_eventos.desinscrever("entidade_morta", self.buff_furia)
-        gerenciador_eventos.desinscrever("dano_recebido", self)
+            self.buff_furia.cleanup()
+        if hasattr(self, "event_bus"):
+            self.event_bus.desinscrever("dano_recebido", self)
+            self.event_bus.desinscrever("furia_aplicada", self)
         if hasattr(self, 'stage_manager'):
             self.stage_manager.cleanup()
 
@@ -156,6 +167,20 @@ class BattleScene(BaseScene, Observador):
 
     def ao_notificar(self, evento: str, dados) -> None:
         """Registra janelas de reação a partir dos eventos de dano da batalha."""
+        if evento == "furia_aplicada" and isinstance(dados, FuryStackApplied):
+            self.floating_texts.append(
+                FloatingText(
+                    (
+                        f"FÚRIA x{dados.stack_count}: ATK "
+                        f"{dados.base_damage} -> {dados.attack_damage}"
+                    ),
+                    int(dados.ally.x) + 10,
+                    int(dados.ally.y) - 40,
+                    config.COLOR_TEXT_GOLD,
+                )
+            )
+            return
+
         if evento != "dano_recebido" or not isinstance(dados, DamageEvent):
             return
         if self.stage_manager.state != StageState.COMBATE or dados.attacker is None:
