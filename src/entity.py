@@ -3,10 +3,13 @@ Módulo de Entidades e Componentes do Auto-Battler.
 Implementa o Padrão de Componentes com Máquina de Estados e Feedback Visual por Cores.
 A classe Entity atua puramente como contêiner modular de componentes.
 """
+from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Dict, Type, TypeVar, Optional, Any, List, Union
 import pygame
 from src import config
+from src.animation_data import AnimationRules, SpriteAnimationData
 from src.events import gerenciador_eventos
 
 T = TypeVar('T', bound='Component')
@@ -269,6 +272,13 @@ class Entity:
         if sprite:
             sprite.trigger_attack_feedback(duration=0.1)
 
+    def start_attack_animation(self, target: 'Entity') -> bool:
+        """Inicia o clip de ataque quando a entidade usa a FSM de animação."""
+        animation_state = self.get_component(AnimationStateComponent)
+        if not animation_state:
+            return False
+        return animation_state.start_attack(target)
+
     def reset_cooldown(self) -> None:
         """Reinicia o temporizador de ataque."""
         combat = self.get_component(CombatComponent)
@@ -466,10 +476,7 @@ class CombatComponent(Component):
         return self.cooldown_timer >= self.cooldown
 
     def reset_cooldown(self) -> None:
-        if self.cooldown > 0:
-            self.cooldown_timer %= self.cooldown
-        else:
-            self.cooldown_timer = 0.0
+        self.cooldown_timer = 0.0
 
 
 class AreaAttackComponent(Component):
@@ -603,6 +610,224 @@ class TargetingComponent(Component):
                 movement.current_direction = 0.0
 
 
+class AnimationState(str, Enum):
+    IDLE = "idle"
+    MOVE = "move"
+    ATTACK = "attack"
+    HURT = "hurt"
+    DEAD = "dead"
+
+
+@dataclass(frozen=True)
+class AnimationEvent:
+    event_type: str
+    target: Optional[Entity]
+
+
+class AnimationStateComponent(Component):
+    """Finite-state animation playback and combat-event timing for one entity."""
+
+    def __init__(
+        self,
+        animation_data: SpriteAnimationData,
+        rules: AnimationRules,
+        display_scale: float,
+    ):
+        super().__init__()
+        self.animation_data = animation_data
+        self.rules = rules
+        self.display_scale = display_scale
+        sheet = pygame.image.load(str(animation_data.sheet_path))
+        sheet.set_colorkey(sheet.get_at((0, 0)))
+
+        self.animations: dict[str, list[pygame.Surface]] = {}
+        for clip_name, clip in animation_data.clips.items():
+            frames = []
+            for frame in clip.frames:
+                rect = pygame.Rect(frame.rect)
+                if not sheet.get_rect().contains(rect):
+                    raise ValueError(
+                        f"Frame {tuple(frame.rect)} is outside the sprite sheet "
+                        f"for animation {clip_name!r}"
+                    )
+                frames.append(sheet.subsurface(rect).copy())
+            self.animations[clip_name] = frames
+
+        self.state = AnimationState.IDLE
+        self.frame_index = 0
+        self.frame_elapsed = 0.0
+        self.death_elapsed = 0.0
+        self.attack_target: Optional[Entity] = None
+        self.attack_event_fired = False
+        self.pending_events: list[AnimationEvent] = []
+        self.finished = False
+
+    @property
+    def current_clip(self):
+        return self.animation_data.clips[self.state.value]
+
+    @property
+    def current_frame(self) -> pygame.Surface:
+        return self.animations[self.state.value][self.frame_index]
+
+    @property
+    def alpha(self) -> int:
+        if self.state != AnimationState.DEAD:
+            return 255
+        if self.death_elapsed <= self.rules.corpse_hold_seconds:
+            return 255
+        fade_progress = (
+            self.death_elapsed - self.rules.corpse_hold_seconds
+        ) / self.rules.corpse_fade_seconds
+        return max(0, int(255 * (1.0 - fade_progress)))
+
+    def start_attack(self, target: Entity) -> bool:
+        if self.state in (AnimationState.ATTACK, AnimationState.HURT, AnimationState.DEAD):
+            return False
+        self.attack_target = target
+        self.attack_event_fired = False
+        self._enter(AnimationState.ATTACK)
+        if self.entity:
+            targeting = self.entity.get_component(TargetingComponent)
+            if targeting:
+                targeting.state = EntityState.ATACANDO
+        self._emit_current_frame_event()
+        return True
+
+    def on_damage(self) -> None:
+        if not self.entity:
+            return
+        if not self.entity.is_alive():
+            self._enter(AnimationState.DEAD)
+            return
+        if self.state in (AnimationState.HURT, AnimationState.DEAD):
+            return
+        if self.state == AnimationState.ATTACK:
+            attack_rules = self.rules.interruptions.get("attack", {})
+            if not attack_rules.get("dano") or self.attack_event_fired:
+                return
+            self.attack_target = None
+            targeting = self.entity.get_component(TargetingComponent)
+            if targeting and targeting.state == EntityState.ATACANDO:
+                targeting.state = EntityState.PREPARANDO
+        self._enter(AnimationState.HURT)
+
+    def drain_events(self) -> list[AnimationEvent]:
+        events = self.pending_events
+        self.pending_events = []
+        return events
+
+    def _enter(self, state: AnimationState) -> None:
+        self.state = state
+        self.frame_index = 0
+        self.frame_elapsed = 0.0
+        self.finished = False
+        if state == AnimationState.DEAD:
+            self.death_elapsed = 0.0
+
+    def _locomotion_state(self) -> AnimationState:
+        if not self.entity:
+            return AnimationState.IDLE
+        targeting = self.entity.get_component(TargetingComponent)
+        moving = bool(targeting and targeting.state == EntityState.ANDANDO)
+        conditions = {
+            AnimationState.MOVE.value: moving,
+            AnimationState.IDLE.value: not moving,
+        }
+        for state_name in self.rules.priority:
+            if conditions.get(state_name):
+                return AnimationState(state_name)
+        return AnimationState.IDLE
+
+    def _emit_current_frame_event(self) -> None:
+        if self.state != AnimationState.ATTACK or self.attack_event_fired:
+            return
+        frame = self.current_clip.frames[self.frame_index]
+        if frame.event is None:
+            return
+        self.attack_event_fired = True
+        self.pending_events.append(
+            AnimationEvent(frame.event, self.attack_target)
+        )
+
+    def _finish_non_looping_clip(self) -> None:
+        finished_state = self.state
+        if finished_state == AnimationState.DEAD:
+            self.finished = True
+            return
+        if finished_state == AnimationState.ATTACK:
+            self.attack_target = None
+            targeting = self.entity.get_component(TargetingComponent) if self.entity else None
+            if targeting and targeting.state == EntityState.ATACANDO:
+                targeting.state = EntityState.PREPARANDO
+        self._enter(self._locomotion_state())
+
+    def update(self, dt: float) -> None:
+        if not self.entity:
+            return
+        if not self.entity.is_alive():
+            if self.state != AnimationState.DEAD:
+                self._enter(AnimationState.DEAD)
+            self.death_elapsed += dt
+            if (
+                self.death_elapsed
+                >= self.rules.corpse_hold_seconds + self.rules.corpse_fade_seconds
+            ):
+                self.finished = True
+            return
+
+        if self.state in (AnimationState.IDLE, AnimationState.MOVE):
+            desired_state = self._locomotion_state()
+            if desired_state != self.state:
+                self._enter(desired_state)
+
+        remaining = dt
+        while remaining > 0 and self.state not in (
+            AnimationState.IDLE,
+            AnimationState.MOVE,
+            AnimationState.DEAD,
+        ):
+            clip = self.current_clip
+            frame = clip.frames[self.frame_index]
+            if frame.duration is None:
+                break
+            time_left = frame.duration - self.frame_elapsed
+            if remaining < time_left:
+                self.frame_elapsed += remaining
+                break
+            remaining -= time_left
+            self.frame_elapsed = 0.0
+            if self.frame_index + 1 < len(clip.frames):
+                self.frame_index += 1
+                self._emit_current_frame_event()
+            elif clip.loop:
+                self.frame_index = 0
+                self._emit_current_frame_event()
+            else:
+                self._finish_non_looping_clip()
+
+        if self.state in (AnimationState.IDLE, AnimationState.MOVE):
+            clip = self.current_clip
+            if len(clip.frames) > 1 and remaining > 0:
+                while remaining > 0:
+                    frame = clip.frames[self.frame_index]
+                    if frame.duration is None:
+                        break
+                    time_left = frame.duration - self.frame_elapsed
+                    if remaining < time_left:
+                        self.frame_elapsed += remaining
+                        break
+                    remaining -= time_left
+                    self.frame_elapsed = 0.0
+                    if self.frame_index + 1 < len(clip.frames):
+                        self.frame_index += 1
+                    elif clip.loop:
+                        self.frame_index = 0
+                    else:
+                        self.finished = True
+                        break
+
+
 class SpriteComponent(Component):
     """
     Componente visual e de renderização (Render/SpriteComponent).
@@ -618,7 +843,8 @@ class SpriteComponent(Component):
                  animation_fps: int = 10,
                  sprite_faces_right: bool = False,
                  animation_settings: Optional[Dict[str, tuple[float, bool]]] = None,
-                 frame_anchor: Optional[tuple[int, int]] = None):
+                 frame_anchor: Optional[tuple[int, int]] = None,
+                 animation_state_component: Optional[AnimationStateComponent] = None):
         super().__init__()
         self.width: int = width
         self.height: int = height
@@ -632,26 +858,68 @@ class SpriteComponent(Component):
         self.current_alpha: int = 255
         self.shake_offset_x: int = 0
         self.shake_offset_y: int = 0
-        self.animations: Dict[str, List[pygame.Surface]] = {}
+        self.animation_state_component = animation_state_component
+        self._legacy_animations: Dict[str, List[pygame.Surface]] = {}
         self.sprite_faces_right = sprite_faces_right
         self.animation_fps = animation_fps
         self.animation_settings = animation_settings or {}
         self.frame_anchor = frame_anchor
-        self.animation_name: Optional[str] = None
-        self.animation_frame = 0
+        self.display_scale = (
+            animation_state_component.display_scale
+            if animation_state_component
+            else 2.5
+        )
+        if animation_state_component:
+            self.frame_anchor = animation_state_component.animation_data.feet_anchor
+        self._animation_name: Optional[str] = None
+        self._animation_frame = 0
         self.animation_timer = 0.0
-        self.animation_finished = False
+        self._animation_finished = False
         self._animation_loops = True
         self._current_animation_fps = animation_fps
 
-        if sprite_sheet_path is not None:
-            self.animations = self._load_animations(
+        if sprite_sheet_path is not None and animation_state_component is None:
+            self._legacy_animations = self._load_animations(
                 sprite_sheet_path,
                 frame_size,
                 animations or {},
                 animation_rects or {},
             )
             self.set_animation("idle")
+        self._sync_animation_state()
+
+    @property
+    def animations(self) -> Dict[str, List[pygame.Surface]]:
+        if self.animation_state_component:
+            return self.animation_state_component.animations
+        return self._legacy_animations
+
+    @property
+    def animation_name(self) -> Optional[str]:
+        if self.animation_state_component:
+            return self.animation_state_component.state.value
+        return self._animation_name
+
+    @property
+    def animation_frame(self) -> int:
+        if self.animation_state_component:
+            return self.animation_state_component.frame_index
+        return self._animation_frame
+
+    @property
+    def animation_finished(self) -> bool:
+        if self.animation_state_component:
+            return self.animation_state_component.finished
+        return self._animation_finished
+
+    def _sync_animation_state(self) -> None:
+        if not self.animation_state_component:
+            return
+        machine = self.animation_state_component
+        self._animation_name = machine.state.value
+        self._animation_frame = machine.frame_index
+        self._animation_finished = machine.finished
+        self.animation_timer = machine.frame_elapsed
 
     @staticmethod
     def _load_animations(
@@ -705,15 +973,27 @@ class SpriteComponent(Component):
         loop: Optional[bool] = None,
         restart: bool = False,
     ) -> None:
+        if self.animation_state_component:
+            state = AnimationState(animation_name)
+            if state == AnimationState.ATTACK and self.entity and self.entity.target:
+                self.animation_state_component.start_attack(self.entity.target)
+            elif state == AnimationState.HURT:
+                self.animation_state_component.on_damage()
+            elif state == AnimationState.DEAD:
+                self.animation_state_component._enter(state)
+            else:
+                self.animation_state_component._enter(state)
+            return
+
         if animation_name not in self.animations or (
-            self.animation_name == animation_name and not restart
+            self._animation_name == animation_name and not restart
         ):
             return
 
-        self.animation_name = animation_name
-        self.animation_frame = 0
+        self._animation_name = animation_name
+        self._animation_frame = 0
         self.animation_timer = 0.0
-        self.animation_finished = False
+        self._animation_finished = False
         clip_settings = self.animation_settings.get(animation_name)
         if clip_settings is None:
             self._current_animation_fps = self.animation_fps
@@ -723,6 +1003,9 @@ class SpriteComponent(Component):
             self._animation_loops = clip_settings[1]
 
     def _select_animation(self) -> None:
+        if self.animation_state_component:
+            self._sync_animation_state()
+            return
         if not self.entity or not self.animations:
             return
 
@@ -740,21 +1023,24 @@ class SpriteComponent(Component):
             animation_name, loop = "idle", True
 
         if (
-            self.animation_name in ("attack", "hurt", "death", "dead")
-            and not self.animation_finished
+            self._animation_name in ("attack", "hurt", "death", "dead")
+            and not self._animation_finished
             and animation_name != "dead"
         ):
             return
         self.set_animation(animation_name, loop=loop)
 
     def _advance_animation(self, dt: float) -> None:
+        if self.animation_state_component:
+            self._sync_animation_state()
+            return
         if (
-            not self.animation_name
+            not self._animation_name
             or self._current_animation_fps <= 0
-            or self.animation_finished
+            or self._animation_finished
         ):
             return
-        frames = self.animations[self.animation_name]
+        frames = self.animations[self._animation_name]
         if not frames or (len(frames) == 1 and self._animation_loops):
             return
 
@@ -762,12 +1048,12 @@ class SpriteComponent(Component):
         frame_duration = 1.0 / self._current_animation_fps
         while self.animation_timer + 1e-9 >= frame_duration:
             self.animation_timer = max(0.0, self.animation_timer - frame_duration)
-            if self.animation_frame + 1 < len(frames):
-                self.animation_frame += 1
+            if self._animation_frame + 1 < len(frames):
+                self._animation_frame += 1
             elif self._animation_loops:
-                self.animation_frame = 0
+                self._animation_frame = 0
             else:
-                self.animation_finished = True
+                self._animation_finished = True
                 self.animation_timer = 0.0
                 break
 
@@ -775,7 +1061,10 @@ class SpriteComponent(Component):
         if not self.animation_name:
             return
         frame = self.animations[self.animation_name][self.animation_frame]
-        display_size = (frame.get_width() * 5 // 2, frame.get_height() * 5 // 2)
+        display_size = (
+            round(frame.get_width() * self.display_scale),
+            round(frame.get_height() * self.display_scale),
+        )
         scaled_frame = pygame.transform.scale(frame, display_size)
         scaled_frame = pygame.transform.flip(
             scaled_frame,
@@ -800,8 +1089,8 @@ class SpriteComponent(Component):
     ) -> tuple[int, int]:
         if display_size is None:
             display_size = (
-                frame.get_width() * 5 // 2,
-                frame.get_height() * 5 // 2,
+                round(frame.get_width() * self.display_scale),
+                round(frame.get_height() * self.display_scale),
             )
         if self.frame_anchor is None:
             return (
@@ -843,13 +1132,20 @@ class SpriteComponent(Component):
     def trigger_damage_flash(self, duration: float = 0.2) -> None:
         """Flash branco ao receber dano."""
         self.flash_timer = duration
-        if self.entity and self.entity.is_alive():
+        if self.animation_state_component:
+            self.animation_state_component.on_damage()
+        elif self.entity and self.entity.is_alive():
             self.set_animation("hurt", loop=False, restart=True)
 
     def trigger_attack_feedback(self, duration: float = 0.1) -> None:
         """Ativa o feedback visual do momento do ataque."""
         self.attack_feedback_timer = duration
-        self.set_animation("attack", loop=False, restart=True)
+        if self.animation_state_component:
+            target = self.entity.target if self.entity else None
+            if target:
+                self.animation_state_component.start_attack(target)
+        else:
+            self.set_animation("attack", loop=False, restart=True)
 
     def update_visual_state(self) -> None:
         """
@@ -865,7 +1161,11 @@ class SpriteComponent(Component):
         if current_state == EntityState.MORTO:
             # MORTO: Cinza com 50% de opacidade (Alpha = 128)
             self.current_render_color = config.COLOR_STATE_DEAD
-            self.current_alpha = 128
+            self.current_alpha = (
+                self.animation_state_component.alpha
+                if self.animation_state_component
+                else 128
+            )
 
         elif self.attack_feedback_timer > 0 or current_state == EntityState.ATACANDO:
             # ATACANDO: Vermelho ou Flash Branco por 0.1s
@@ -893,6 +1193,11 @@ class SpriteComponent(Component):
         # Atualiza temporizador de flash de dano
         if self.flash_timer > 0:
             self.flash_timer -= dt
+
+        if self.animation_state_component:
+            self.update_visual_state()
+            self._sync_animation_state()
+            return
 
         # Atualiza temporizador de feedback do ataque
         if self.attack_feedback_timer > 0:

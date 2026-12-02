@@ -1,0 +1,132 @@
+{
+ "versao": 2,
+ "personagem": "hunter",
+ "sheet": "hunter_min.png",
+ "celula": [
+  58,
+  69
+ ],
+ "ancora_pes": [
+  26,
+  67
+ ],
+ "direcao_sprite": "direita da tela",
+ "escala_exibicao": null,
+ "nota": "Todos os frames ficam na mesma celula, com os pes (ancora) no mesmo ponto: desenhe todos na mesma posicao. Para olhar para a esquerda da tela, use flip horizontal. Duracoes e quadro de evento sao valores iniciais sugeridos; ajuste a gosto. escala_exibicao e recarga_ms ficam para voce definir.",
+ "animacoes": {
+  "move": {
+   "loop": true,
+   "frames": [
+    {
+     "col": 0,
+     "row": 0,
+     "origem_id": 9,
+     "duracao_ms": 125
+    },
+    {
+     "col": 1,
+     "row": 0,
+     "origem_id": 10,
+     "duracao_ms": 125
+    },
+    {
+     "col": 2,
+     "row": 0,
+     "origem_id": 11,
+     "duracao_ms": 125
+    }
+   ],
+   "duracao_total_ms": 375
+  },
+  "attack": {
+   "loop": false,
+   "frames": [
+    {
+     "col": 0,
+     "row": 1,
+     "origem_id": 34,
+     "duracao_ms": 150
+    },
+    {
+     "col": 1,
+     "row": 1,
+     "origem_id": 35,
+     "duracao_ms": 80,
+     "evento": "disparo"
+    },
+    {
+     "col": 2,
+     "row": 1,
+     "origem_id": 20,
+     "duracao_ms": 200
+    }
+   ],
+   "duracao_total_ms": 430
+  },
+  "idle": {
+   "loop": true,
+   "frames": [
+    {
+     "col": 0,
+     "row": 2,
+     "origem_id": 7,
+     "duracao_ms": 333
+    },
+    {
+     "col": 1,
+     "row": 2,
+     "origem_id": 8,
+     "duracao_ms": 333
+    }
+   ],
+   "duracao_total_ms": 666
+  },
+  "hurt": {
+   "loop": false,
+   "frames": [
+    {
+     "col": 0,
+     "row": 3,
+     "origem_id": 13,
+     "duracao_ms": 300
+    }
+   ],
+   "duracao_total_ms": 300
+  },
+  "dead": {
+   "loop": false,
+   "frames": [
+    {
+     "col": 0,
+     "row": 4,
+     "origem_id": 27,
+     "duracao_ms": null
+    }
+   ],
+   "segura_ultimo_quadro": true
+  }
+ },
+ "combate": {
+  "quadro_evento": 1,
+  "tipo_evento": "disparo",
+  "duracao_total_ms": 430,
+  "recarga_ms": null,
+  "nota_recarga": "Contada desde o inicio do ataque; nunca menor que duracao_total_ms."
+ },
+ "creditos": "Sprites de Tales of Destiny II (PlayStation), (c) Namco / Bandai Namco. Uso exclusivamente academico, como placeholder; sem fins comerciais.",
+ "projetil": {
+  "arquivo": "hunter_flecha.png",
+  "tamanho": [
+   46,
+   12
+  ],
+  "ponta": [
+   45,
+   6
+  ],
+  "origem_id": 29,
+  "ponto_de_saida": null,
+  "velocidade_px_s": null,
+  "nota": "Flecha apontando para a direita da tela; nasce no quadro de evento (disparo) e se move por codigo. Ponto de saida e velocidade a definir."
+ }
+}

@@ -136,7 +136,7 @@
 * **Reações Manuais:** Rally ao clicar no aliado ferido (50% do dano recente em até 1 segundo) e Critical ao clicar no inimigo atingido (bônus de 25%, janela de 1 segundo e recarga global de 5 segundos).
 * **Escopo Inicial:** O jogador escolhe dois personagens entre **Duelist**, **Hunter** e **Mage**. A equipe fica fixa durante a campanha e mantém a vida entre salas; cada sala contém três inimigos ao longo de 2 fases.
 * **Alvos dos Inimigos:** Preferência configurável por linha de frente, retaguarda ou aliado com menor proporção de vida.
-* **Interface Básica:** Fundos de cenário, painéis de UI, seleção de equipe e indicadores de combate em funcionamento. Duelist usa animações; Hunter e Mage usam um quadro estático de seus spritesheets. Inimigos ainda usam formas geométricas.
+* **Interface Básica:** Fundos de cenário, painéis de UI, seleção de equipe e indicadores de combate em funcionamento. Os três aliados usam animações orientadas por dados e uma FSM visual compartilhada. Inimigos ainda usam formas geométricas.
 
 ### ⏳ Pendente para a Versão Final (Backlog):
 

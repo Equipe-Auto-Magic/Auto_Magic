@@ -1,95 +1,117 @@
 {
+ "versao": 2,
+ "personagem": "duelist",
  "sheet": "duelist_min.png",
  "celula": [
-  81,
-  59
+  77,
+  58
  ],
  "ancora_pes": [
-  43,
-  57
+  37,
+  56
  ],
- "nota": "Todos os frames ficam na mesma celula, com os pes (ancora) no mesmo ponto: desenhe todos na mesma posicao, sem ajuste por frame. Personagem olha para a direita; use flip horizontal para a esquerda.",
+ "direcao_sprite": "direita da tela",
+ "escala_exibicao": null,
+ "nota": "Todos os frames ficam na mesma celula, com os pes (ancora) no mesmo ponto: desenhe todos na mesma posicao. Para olhar para a esquerda da tela, use flip horizontal. Duracoes e quadro de evento sao valores iniciais sugeridos; ajuste a gosto. escala_exibicao e recarga_ms ficam para voce definir.",
  "animacoes": {
   "move": {
+   "loop": true,
    "frames": [
     {
      "col": 0,
      "row": 0,
-     "origem_id": 20
+     "origem_id": 20,
+     "duracao_ms": 125
     },
     {
      "col": 1,
      "row": 0,
-     "origem_id": 21
+     "origem_id": 21,
+     "duracao_ms": 125
     },
     {
      "col": 2,
      "row": 0,
-     "origem_id": 22
+     "origem_id": 22,
+     "duracao_ms": 125
     }
    ],
-   "fps_sugerido": 8,
-   "loop": true
+   "duracao_total_ms": 375
   },
   "attack": {
+   "loop": false,
    "frames": [
     {
      "col": 0,
      "row": 1,
-     "origem_id": 4
+     "origem_id": 4,
+     "duracao_ms": 150
     },
     {
      "col": 1,
      "row": 1,
-     "origem_id": 12
+     "origem_id": 1,
+     "duracao_ms": 80,
+     "evento": "impacto"
     },
     {
      "col": 2,
      "row": 1,
-     "origem_id": 7
+     "origem_id": 7,
+     "duracao_ms": 200
     }
    ],
-   "fps_sugerido": 10,
-   "loop": false
+   "duracao_total_ms": 430
   },
   "idle": {
+   "loop": true,
    "frames": [
     {
      "col": 0,
      "row": 2,
-     "origem_id": 24
+     "origem_id": 24,
+     "duracao_ms": 333
     },
     {
      "col": 1,
      "row": 2,
-     "origem_id": 25
+     "origem_id": 25,
+     "duracao_ms": 333
     }
    ],
-   "fps_sugerido": 3,
-   "loop": true
+   "duracao_total_ms": 666
   },
   "hurt": {
+   "loop": false,
    "frames": [
     {
      "col": 0,
      "row": 3,
-     "origem_id": 10
+     "origem_id": 10,
+     "duracao_ms": 300
     }
    ],
-   "fps_sugerido": 1,
-   "loop": false
+   "duracao_total_ms": 300
   },
   "dead": {
+   "loop": false,
    "frames": [
     {
      "col": 0,
      "row": 4,
-     "origem_id": 17
+     "origem_id": 17,
+     "duracao_ms": null
     }
    ],
-   "fps_sugerido": 1,
-   "loop": false
+   "segura_ultimo_quadro": true
   }
+ },
+ "combate": {
+  "quadro_evento": 1,
+  "tipo_evento": "impacto",
+  "duracao_total_ms": 430,
+  "recarga_ms": null,
+  "nota_recarga": "Contada desde o inicio do ataque; nunca menor que duracao_total_ms."
  },
  "creditos": "Sprites de Tales of Destiny II (PlayStation), (c) Namco / Bandai Namco. Uso exclusivamente academico, como placeholder; sem fins comerciais."
 }

@@ -4,153 +4,176 @@ import pygame
 
 from src.characters import create_character
 from src.entity import (
+    AnimationState,
+    AnimationStateComponent,
     Entity,
     EntityState,
     HealthComponent,
     SpriteComponent,
+    TargetingComponent,
     TransformComponent,
 )
 
 
 class DuelistAnimationTests(unittest.TestCase):
-    def make_duelist_sprite(self):
+    def make_duelist(self):
         entity = create_character("duelist", x=100, y=100)
         sprite = entity.get_component(SpriteComponent)
-        return entity, sprite
+        animation_state = entity.get_component(AnimationStateComponent)
+        return entity, sprite, animation_state
 
-    def test_loads_duelist_grid_frames_and_per_clip_settings(self):
-        _, sprite = self.make_duelist_sprite()
+    def make_target(self):
+        target = Entity(name="Inimigo", team="inimigo")
+        target.add_component(TransformComponent(x=500, y=100))
+        target.add_component(HealthComponent(max_hp=100))
+        target.add_component(TargetingComponent())
+        return target
 
-        self.assertEqual(sprite.animation_name, "idle")
+    def test_loads_grid_clips_frame_durations_and_event_metadata(self):
+        _, sprite, animation_state = self.make_duelist()
+
         self.assertEqual(len(sprite.animations["idle"]), 2)
-        self.assertEqual(sprite.animations["idle"][0].get_size(), (81, 59))
+        self.assertEqual(sprite.animations["idle"][0].get_size(), (77, 58))
         self.assertEqual(len(sprite.animations["move"]), 3)
         self.assertEqual(len(sprite.animations["attack"]), 3)
         self.assertEqual(len(sprite.animations["hurt"]), 1)
         self.assertEqual(len(sprite.animations["dead"]), 1)
-        self.assertEqual(sprite.animation_settings["move"], (8.0, True))
-        self.assertEqual(sprite.animation_settings["attack"], (10.0, False))
-        self.assertEqual(sprite.animation_settings["idle"], (3.0, True))
-        self.assertEqual(sprite.animation_settings["hurt"], (1.0, False))
-        self.assertEqual(sprite.animation_settings["dead"], (1.0, False))
-        self.assertEqual(sprite.frame_anchor, (43, 57))
+        self.assertAlmostEqual(
+            animation_state.animation_data.clips["attack"].frames[0].duration,
+            0.15,
+        )
+        self.assertEqual(
+            animation_state.animation_data.clips["attack"].frames[1].event,
+            "impacto",
+        )
+        self.assertEqual(animation_state.animation_data.feet_anchor, (37, 56))
         self.assertEqual(sprite.animations["idle"][0].get_at((0, 0)).a, 0)
 
-    def test_duelist_faces_toward_its_target(self):
-        entity, sprite = self.make_duelist_sprite()
-        target = Entity(name="Inimigo", team="inimigo")
-        target.add_component(TransformComponent(x=500, y=100))
-        target.add_component(HealthComponent(max_hp=100))
-        entity.target = target
+    def test_move_and_idle_are_selected_from_targeting_state(self):
+        entity, sprite, animation_state = self.make_duelist()
+        targeting = entity.get_component(TargetingComponent)
 
-        self.assertFalse(sprite._should_flip_horizontally())
-
-        target.x = 0
-
-        self.assertTrue(sprite._should_flip_horizontally())
-
-    def test_feet_anchor_stays_fixed_when_sprite_is_flipped(self):
-        entity, sprite = self.make_duelist_sprite()
-        frame = sprite.animations["idle"][0]
-        display_size = (frame.get_width() * 5 // 2, frame.get_height() * 5 // 2)
-        target = Entity(name="Inimigo", team="inimigo")
-        target.add_component(TransformComponent(x=500, y=100))
-        target.add_component(HealthComponent(max_hp=100))
-        entity.target = target
-
-        right_facing_position = sprite._character_draw_position(
-            frame, 100, 100, display_size
-        )
-        right_anchor_x = right_facing_position[0] + round(
-            sprite.frame_anchor[0] * display_size[0] / frame.get_width()
-        )
-        right_anchor_y = right_facing_position[1] + round(
-            sprite.frame_anchor[1] * display_size[1] / frame.get_height()
-        )
-
-        target.x = 0
-        left_facing_position = sprite._character_draw_position(
-            frame, 100, 100, display_size
-        )
-        left_anchor_x = left_facing_position[0] + display_size[0] - round(
-            sprite.frame_anchor[0] * display_size[0] / frame.get_width()
-        )
-        left_anchor_y = left_facing_position[1] + round(
-            sprite.frame_anchor[1] * display_size[1] / frame.get_height()
-        )
-
-        self.assertEqual(right_anchor_x, left_anchor_x)
-        self.assertEqual(right_anchor_y, left_anchor_y)
-        self.assertEqual((right_anchor_x, right_anchor_y), (150, 240))
-
-    def test_selects_walk_and_idle_from_entity_state(self):
-        entity, sprite = self.make_duelist_sprite()
-        entity.state = EntityState.ANDANDO
-        sprite.update(0.0)
+        targeting.state = EntityState.ANDANDO
+        animation_state.update(0.0)
         self.assertEqual(sprite.animation_name, "move")
 
-        entity.state = EntityState.PREPARANDO
-        sprite.update(0.0)
+        targeting.state = EntityState.PREPARANDO
+        animation_state.update(0.0)
         self.assertEqual(sprite.animation_name, "idle")
 
-    def test_attack_animation_plays_once_then_returns_to_idle(self):
-        entity, sprite = self.make_duelist_sprite()
-        entity.state = EntityState.PREPARANDO
-        sprite.trigger_attack_feedback()
-        self.assertEqual(sprite.animation_name, "attack")
+    def test_attack_emits_its_configured_event_once_at_frame_boundary(self):
+        entity, _, animation_state = self.make_duelist()
+        target = self.make_target()
+        entity.target = target
+        entity.get_component(TargetingComponent).state = EntityState.PREPARANDO
 
-        sprite.update(0.3)
+        self.assertTrue(animation_state.start_attack(target))
+        animation_state.update(0.15)
+        events = animation_state.drain_events()
 
-        self.assertTrue(sprite.animation_finished)
-        sprite.update(0.0)
-        self.assertEqual(sprite.animation_name, "idle")
+        self.assertEqual(animation_state.state, AnimationState.ATTACK)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].event_type, "impacto")
+        self.assertIs(events[0].target, target)
+        self.assertEqual(target.current_hp, target.max_hp)
 
-    def test_clip_fps_controls_frame_advancement(self):
-        entity, sprite = self.make_duelist_sprite()
+        animation_state.update(0.28)
+        self.assertEqual(animation_state.state, AnimationState.IDLE)
+        self.assertEqual(animation_state.drain_events(), [])
 
-        entity.state = EntityState.ANDANDO
-        sprite.update(0.0)
-        sprite.update(0.13)
-        self.assertEqual(sprite.animation_frame, 1)
+    def test_damage_before_attack_event_interrupts_attack(self):
+        entity, _, animation_state = self.make_duelist()
+        target = self.make_target()
+        entity.target = target
+        entity.get_component(TargetingComponent).state = EntityState.PREPARANDO
+        animation_state.start_attack(target)
+        animation_state.update(0.1)
 
-        entity.state = EntityState.PREPARANDO
-        sprite.update(0.0)
-        sprite.update(0.34)
-        self.assertEqual(sprite.animation_frame, 1)
+        entity.take_damage(5, attacker=target)
 
-    def test_looping_clip_repeats_without_finishing(self):
-        _, sprite = self.make_duelist_sprite()
+        self.assertEqual(animation_state.state, AnimationState.HURT)
+        self.assertEqual(animation_state.drain_events(), [])
+        animation_state.update(0.3)
+        self.assertEqual(animation_state.state, AnimationState.IDLE)
 
-        sprite.set_animation("move", restart=True)
-        sprite._advance_animation(0.375)
+    def test_damage_after_attack_event_does_not_interrupt_attack(self):
+        entity, _, animation_state = self.make_duelist()
+        target = self.make_target()
+        entity.target = target
+        entity.get_component(TargetingComponent).state = EntityState.PREPARANDO
+        animation_state.start_attack(target)
+        animation_state.update(0.15)
+        animation_state.drain_events()
 
-        self.assertEqual(sprite.animation_frame, 0)
-        self.assertFalse(sprite.animation_finished)
+        entity.take_damage(5, attacker=target)
 
-    def test_dead_duelist_plays_death_frames_before_hiding(self):
-        entity, sprite = self.make_duelist_sprite()
+        self.assertEqual(animation_state.state, AnimationState.ATTACK)
+        animation_state.update(0.28)
+        self.assertEqual(animation_state.state, AnimationState.IDLE)
+
+    def test_hurt_does_not_restart_on_repeated_damage(self):
+        entity, _, animation_state = self.make_duelist()
+        target = self.make_target()
+
+        entity.take_damage(5, attacker=target)
+        animation_state.update(0.1)
+        elapsed = animation_state.frame_elapsed
+        entity.take_damage(5, attacker=target)
+
+        self.assertEqual(animation_state.state, AnimationState.HURT)
+        self.assertEqual(animation_state.frame_elapsed, elapsed)
+
+    def test_feet_anchor_stays_fixed_when_sprite_is_flipped(self):
+        entity, sprite, _ = self.make_duelist()
+        frame = sprite.animations["idle"][0]
+        display_size = (round(frame.get_width() * 2), round(frame.get_height() * 2))
+        target = self.make_target()
+        entity.target = target
+
+        right_position = sprite._character_draw_position(
+            frame, 100, 100, display_size
+        )
+        anchor_x = round(37 * display_size[0] / frame.get_width())
+        anchor_y = round(56 * display_size[1] / frame.get_height())
+        right_world_anchor = (
+            right_position[0] + anchor_x,
+            right_position[1] + anchor_y,
+        )
+
+        target.x = 0
+        left_position = sprite._character_draw_position(
+            frame, 100, 100, display_size
+        )
+        left_world_anchor = (
+            left_position[0] + display_size[0] - anchor_x,
+            left_position[1] + anchor_y,
+        )
+
+        self.assertEqual(right_world_anchor, left_world_anchor)
+        self.assertEqual(right_world_anchor, (150, 240))
+
+    def test_dead_body_fades_after_hold_period(self):
+        entity, sprite, animation_state = self.make_duelist()
         entity.take_damage(entity.max_hp)
-        sprite.update(0.0)
+        animation_state.update(1.0)
 
         self.assertEqual(sprite.animation_name, "dead")
+        self.assertEqual(animation_state.alpha, 255)
         self.assertFalse(sprite.animation_finished)
 
-        sprite.update(1.0)
+        animation_state.update(0.5)
 
+        self.assertEqual(animation_state.alpha, 0)
         self.assertTrue(sprite.animation_finished)
 
-        surface = pygame.Surface((300, 300))
-        background_color = (20, 30, 40)
-        surface.fill(background_color)
-        sprite.draw(surface, None, None)
-        self.assertEqual(surface.get_at((150, 150))[:3], background_color)
-
-    def test_death_animation_interrupts_an_active_attack_clip(self):
-        entity, sprite = self.make_duelist_sprite()
-        sprite.trigger_attack_feedback()
+    def test_death_interrupts_an_active_attack(self):
+        entity, sprite, animation_state = self.make_duelist()
+        entity.target = self.make_target()
+        animation_state.start_attack(entity.target)
 
         entity.take_damage(entity.max_hp)
-        sprite.update(0.0)
+        self.assertEqual(animation_state.state, AnimationState.DEAD)
+        animation_state.update(0.0)
 
         self.assertEqual(sprite.animation_name, "dead")
         self.assertFalse(sprite.animation_finished)

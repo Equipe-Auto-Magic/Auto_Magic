@@ -19,14 +19,14 @@ em área usam um componente adicional:
 | `HealthComponent` | Controla a vida atual e máxima, aplica dano e identifica quando a unidade morre. Após aplicar dano, publica `dano_recebido` com atacante, alvo e quantidade efetiva; a morte também gera `entidade_morta`. |
 | `CombatComponent` | Guarda dano, alcance e tempo de recarga. Determina quando a unidade está pronta para atacar, desde que tenha um alvo válido e esteja no alcance. |
 | `AreaAttackComponent` | Configura o raio e a proporção de dano secundário de ataques em área; é usado pelo Mage. |
-| `SpriteComponent` | Apresenta a unidade e seu estado, incluindo nome, vida, recarga, dano e feedback visual de ataque e dano. Também pode animar uma folha de sprites; o Duelist usa os clips de `duelist_min.json` com FPS, repetição e âncora dos pés por asset. Unidades derrotadas são ocultadas após a animação de morte. |
+| `AnimationStateComponent` | Executa a FSM visual (`idle`, `move`, `attack`, `hurt`, `dead`), avança tempos por quadro, aplica regras de interrupção, emite o evento de combate do clip e controla o fade do corpo. |
+| `SpriteComponent` | Renderiza a unidade e os indicadores de nome, vida, recarga, dano e feedback. Lê o quadro, a orientação e a opacidade de `AnimationStateComponent`; não decide dano nem transições da FSM. |
 
-Duelist carrega `duelist_min.png` e lê os metadados de
-`assets/images/Characters/duelist_min.json`. Os estados de combate são mapeados
-para os clips `idle`, `move`, `attack`, `hurt` e `dead`; a âncora mantém os pés
-no mesmo ponto do mundo, inclusive ao espelhar o sprite. Hunter e Mage usam
-atualmente um quadro estático cada. Inimigos continuam desenhados com formas e
-cores.
+Os três aliados carregam os spritesheets e metadados próprios
+(`duelist_min`, `hunter_min`, `mage_min`). Todos compartilham a lógica da FSM,
+mas usam dimensões de célula, âncoras e eventos definidos em seus JSONs. Os sprites
+são apresentados a 2×; a âncora mantém os pés no mesmo ponto do mundo, inclusive
+ao espelhar. Inimigos continuam desenhados com formas e cores.
 
 ## Como os componentes trabalham juntos
 
@@ -38,14 +38,17 @@ cores.
 4. A `BattleScene` coordena o ataque e informa o atacante ao aplicar dano. O
    `HealthComponent` do alvo atualiza a vida e publica `dano_recebido`; a morte,
    quando ocorre, publica também `entidade_morta`.
-5. O `SpriteComponent` mapeia o estado da entidade para os clips configurados do
-   Duelist; os ataques, danos e derrotas iniciam sequências visuais sem alterar as
-   regras de combate ou o instante lógico em que o dano é aplicado.
-6. Como observadora de `dano_recebido`, a `BattleScene` registra janelas de reação:
+5. O `AnimationStateComponent` mapeia o estado de alvo para locomoção e recebe
+   comandos de ataque/dano/morte. Regras compartilhadas controlam prioridade e
+   interrupções; o `SpriteComponent` apenas desenha o quadro que a FSM seleciona.
+6. No quadro de evento do ataque, a FSM entrega o alvo travado à `BattleScene`,
+   que aplica o dano. Projéteis visuais do Hunter e efeitos de magia ainda estão
+   adiados; por enquanto o efeito é resolvido diretamente no evento do clip.
+7. Como observadora de `dano_recebido`, a `BattleScene` registra janelas de reação:
    o jogador pode clicar no aliado ferido para ativar Rally ou no inimigo atingido
    para ativar Critical. O evento registra o resultado do dano, mas não delega a
    alteração de vida ao observador.
-7. `BuffDeFuria` observa `entidade_morta`. Cada aliado derrotado concede uma pilha
+8. `BuffDeFuria` observa `entidade_morta`. Cada aliado derrotado concede uma pilha
    multiplicativa de 25% aos aliados vivos, calculada a partir do dano-base para
    evitar deriva de arredondamento.
 

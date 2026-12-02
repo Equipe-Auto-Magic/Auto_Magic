@@ -79,9 +79,8 @@ um personagem como em um RPG de ação.
 - O jogador pode acionar Rally e Critical por clique em janelas temporizadas.
 - O Goblin Curandeiro não cura e o Lorde Bruxo não tem uma mecânica de chefe
   própria.
-- Duelist, Hunter e Mage têm perfis reutilizáveis com atributos e assets
-  associados. Duelist mantém suas animações; Hunter e Mage exibem quadros estáticos
-  de seus spritesheets.
+- Duelist, Hunter e Mage têm perfis reutilizáveis com atributos, spritesheets e
+  animações orientadas por dados.
 - Mage causa dano em área segundo a regra da seção 3.3; essa regra não substitui
   a especificação da fase.
 - Manter Python e Pygame-CE e evitar novas dependências para estas etapas.
@@ -282,16 +281,18 @@ definidos; esgotamento e expiração têm testes.
 - `BaseScene` exige em tempo de instanciação implementações de `handle_event`,
   `update` e `draw`.
 
-### Animações do Duelist orientadas por dados
+### Animações dos aliados orientadas por dados
 
-- `duelist_min.json` define a grade de frames, a âncora dos pés e os FPS/loop de
-  cada clip; a fábrica do Duelist carrega e valida essa definição.
-- A camada visual mapeia movimento para `move` e morte para `dead`, preservando
-  os estados e as regras de combate existentes. O dano continua sendo aplicado
-  pelo ciclo de combate, sem depender de um frame da animação.
-- A posição da âncora permanece fixa ao alternar quadros e ao espelhar o sprite.
-- Esta integração cobre apenas o Duelist; Hunter, Mage e inimigos permanecem
-  inalterados.
+- Os JSONs individuais definem grade, recortes, duração por quadro, evento de
+  ataque e âncora. `regras_animacao.json` define prioridade, interrupções e fade.
+- `AnimationStateComponent` mantém uma FSM visual por entidade; `SpriteComponent`
+  somente apresenta seu quadro e opacidade, preservando o padrão de componentes.
+- `BattleScene` inicia a animação quando o cooldown vence e aplica o dano no evento
+  definido pelo clip. O cooldown começa no início do ataque e nunca é inferior à
+  duração do clip.
+- Os três aliados usam escala 2× e mantêm os pés ancorados ao espelhar.
+- O projétil do Hunter e efeitos de magia foram deixados pendentes a pedido; o
+  dano deles ainda é aplicado diretamente no evento da animação.
 
 ## 6. Decisões ainda em aberto
 

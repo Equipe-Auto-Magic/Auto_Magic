@@ -5,6 +5,7 @@ import pygame
 from src import config
 from src.characters import create_character
 from src.entity import (
+    AnimationStateComponent,
     AreaAttackComponent,
     CombatComponent,
     Entity,
@@ -408,10 +409,16 @@ class BattleScene(BaseScene, Observador):
                     if dx * dx + dy * dy <= radius_squared:
                         attack_targets.append((target, secondary_damage, False))
 
-        combat = attacker.get_component(CombatComponent)
-        is_ranged = combat.attack_range > 100 if combat else False
-        icon = "[MAGIA]" if is_ranged else "[GOLPE]"
-        color = config.COLOR_MAGE if is_ranged else config.COLOR_HP_LOW
+        is_mage = attacker.name == "Mage"
+        is_hunter = attacker.name == "Hunter"
+        icon = "[MAGIA]" if is_mage else "[ARCO]" if is_hunter else "[GOLPE]"
+        color = (
+            config.COLOR_MAGE
+            if is_mage
+            else config.COLOR_HERO
+            if is_hunter
+            else config.COLOR_HP_LOW
+        )
 
         for target, damage, critical_eligible in attack_targets:
             damage_dealt = target.take_damage(
@@ -428,8 +435,8 @@ class BattleScene(BaseScene, Observador):
             except UnicodeEncodeError:
                 pass
 
-            offset_x = 50 if is_ranged else 30
-            offset_y = -30 if is_ranged else -10
+            offset_x = 50 if is_mage or is_hunter else 30
+            offset_y = -30 if is_mage or is_hunter else -10
             self.floating_texts.append(
                 FloatingText(
                     f"-{damage_dealt}",
@@ -438,9 +445,6 @@ class BattleScene(BaseScene, Observador):
                     color,
                 )
             )
-
-        attacker.reset_cooldown()
-        attacker.trigger_attack_feedback()
 
     def update(self, dt: float):
         if self.is_paused:
@@ -467,6 +471,10 @@ class BattleScene(BaseScene, Observador):
         # Durante transições ou fim de jogo, o combate direto fica pausado
         if is_transition or is_game_over:
             for entidade in self.todas_entidades():
+                animation_state = entidade.get_component(AnimationStateComponent)
+                if animation_state:
+                    animation_state.drain_events()
+                    animation_state.update(dt)
                 sprite = entidade.get_component(SpriteComponent)
                 if sprite:
                     sprite.update(dt)
@@ -476,10 +484,35 @@ class BattleScene(BaseScene, Observador):
         for entidade in self.todas_entidades():
             entidade.update(dt)
 
+        for attacker in self.todas_entidades():
+            if self.stage_manager.state != StageState.COMBATE:
+                break
+            animation_state = attacker.get_component(AnimationStateComponent)
+            if not animation_state:
+                continue
+            for animation_event in animation_state.drain_events():
+                target = animation_event.target
+                if target and target.is_alive():
+                    self._resolve_attack(attacker, target)
+
+        if self.stage_manager.state != StageState.COMBATE:
+            for entity in self.todas_entidades():
+                animation_state = entity.get_component(AnimationStateComponent)
+                if animation_state:
+                    animation_state.drain_events()
+            return
+
         # --- LOOP DE COMBATE AUTÔNOMO ENTRE TIMES ---
         for attacker in self.todas_entidades():
             if attacker.can_attack() and attacker.target is not None and attacker.target.is_alive():
+                if attacker.start_attack_animation(attacker.target):
+                    attacker.reset_cooldown()
+                    continue
+                if attacker.get_component(AnimationStateComponent):
+                    continue
                 self._resolve_attack(attacker, attacker.target)
+                attacker.reset_cooldown()
+                attacker.trigger_attack_feedback()
 
     def draw(self, surface: pygame.Surface):
         # Fundo da Cena

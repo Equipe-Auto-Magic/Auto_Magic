@@ -4,8 +4,9 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from src import config
-from src.animation_data import load_animation_data
+from src.animation_data import load_animation_data, load_animation_rules
 from src.entity import (
+    AnimationStateComponent,
     AreaAttackComponent,
     CombatComponent,
     Entity,
@@ -68,7 +69,8 @@ CHARACTER_PROFILES = {
         sprite_sheet_path=str(config.HUNTER_SPRITE_PATH),
         color=config.COLOR_HERO,
         shadow_color=config.COLOR_HERO_SHADOW,
-        animation_rects=config.HUNTER_ANIMATION_RECTS,
+        sprite_faces_right=True,
+        animation_data_path=str(config.HUNTER_ANIMATION_DATA_PATH),
     ),
     "mage": CharacterProfile(
         identifier="mage",
@@ -82,7 +84,8 @@ CHARACTER_PROFILES = {
         sprite_sheet_path=str(config.MAGE_SPRITE_PATH),
         color=config.COLOR_MAGE,
         shadow_color=config.COLOR_MAGE_SHADOW,
-        animation_rects=config.MAGE_ANIMATION_RECTS,
+        sprite_faces_right=True,
+        animation_data_path=str(config.MAGE_ANIMATION_DATA_PATH),
         area_radius=135,
         secondary_damage_ratio=0.5,
     ),
@@ -104,23 +107,29 @@ def create_character(
     sprite_sheet_path = profile.sprite_sheet_path
     frame_size = profile.frame_size
     animation_rects = profile.animation_rects
-    animation_settings = None
-    frame_anchor = None
+    attack_cooldown = profile.attack_cooldown
+    sprite_faces_right = profile.sprite_faces_right
+    animation_component = None
     if profile.animation_data_path is not None:
         animation_data = load_animation_data(
-            Path(profile.animation_data_path)
+            Path(profile.animation_data_path),
+            expected_character=identifier,
         )
         sprite_sheet_path = str(animation_data.sheet_path)
         frame_size = animation_data.cell_size
-        animation_rects = {
-            name: list(clip.frame_rects)
-            for name, clip in animation_data.clips.items()
-        }
-        animation_settings = {
-            name: (clip.fps, clip.loop)
-            for name, clip in animation_data.clips.items()
-        }
-        frame_anchor = animation_data.feet_anchor
+        attack_cooldown = max(
+            attack_cooldown,
+            animation_data.clips["attack"].duration,
+        )
+        sprite_faces_right = animation_data.sprite_faces_right
+        animation_rules = load_animation_rules(config.ANIMATION_RULES_PATH)
+        animation_component = AnimationStateComponent(
+            animation_data,
+            animation_rules,
+            display_scale=(
+                animation_data.display_scale or config.ANIMATION_DEFAULT_SCALE
+            ),
+        )
 
     character = Entity(name=profile.display_name, team="aliado")
     character.add_component(TransformComponent(x=x, y=y, width=100, height=140))
@@ -129,22 +138,25 @@ def create_character(
     character.add_component(CombatComponent(
         dano=profile.attack_damage,
         alcance=profile.attack_range,
-        cooldown=profile.attack_cooldown,
+        cooldown=attack_cooldown,
     ))
     character.add_component(TargetingComponent(opponent_team=opponent_team))
+    if animation_component is not None:
+        character.add_component(animation_component)
     character.add_component(SpriteComponent(
         width=100,
         height=140,
         color=profile.color,
         shadow_color=profile.shadow_color,
-        sprite_sheet_path=sprite_sheet_path,
+        sprite_sheet_path=(
+            None if animation_component is not None else sprite_sheet_path
+        ),
         frame_size=frame_size,
         animations=profile.animations,
         animation_rects=animation_rects,
         animation_fps=profile.animation_fps,
-        sprite_faces_right=profile.sprite_faces_right,
-        animation_settings=animation_settings,
-        frame_anchor=frame_anchor,
+        sprite_faces_right=sprite_faces_right,
+        animation_state_component=animation_component,
     ))
 
     if profile.area_radius is not None:

@@ -22,10 +22,12 @@ entre as salas.
 | **Hunter** | Atacante rápido à distância, com ataque de alvo único. | 120 HP, 9 de dano, velocidade 110 px/s, alcance 300 px e recarga de 1 s. |
 | **Mage** | Conjurador de dano em área; busca o alvo principal dentro do alcance e usa o sprite correspondente. | 80 HP, 12 de dano, velocidade 90 px/s, alcance 350 px e recarga de 2 s. |
 
-Duelist usa os clips `idle`, `move`, `attack`, `hurt` e `dead` definidos em
-`assets/images/Characters/duelist_min.json`. A definição inclui FPS, repetição,
-recortes em uma grade uniforme e uma âncora fixa dos pés. Hunter e Mage carregam
-seus spritesheets, mas por enquanto exibem apenas um quadro estático.
+Os três aliados usam os clips `idle`, `move`, `attack`, `hurt` e `dead` definidos
+em JSONs próprios, com dimensões e âncoras específicas. A FSM compartilhada aplica
+os tempos de cada quadro, interrupções e eventos do ataque; os sprites são
+renderizados a 2× e mantêm os pés ancorados ao virar. O Hunter ainda não tem o
+projétil visual e o Mago não tem efeito de magia; ambos aplicam o efeito de combate
+diretamente no evento configurado.
 
 O Mage causa 12 de dano ao alvo principal e 6 aos outros inimigos vivos cujos
 centros estejam a até 135 px do centro do alvo principal. Aliados e inimigos fora

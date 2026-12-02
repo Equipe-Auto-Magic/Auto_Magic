@@ -37,9 +37,11 @@ entre encontros. Não há uma tela de preparação tática após a seleção.
   segundos entre Criticals.
 - Indicadores de vida, dano, recarga e estado, além de números flutuantes de dano e
   feedback visual para ataque, dano e derrota.
-- O Duelist usa `duelist_min.json` e `duelist_min.png` para definir clips em grade,
-  FPS, repetição e âncora fixa dos pés. Hunter e Mage usam um quadro de seus
-  spritesheets; os inimigos ainda usam formas coloridas.
+- Duelist, Hunter e Mage usam spritesheets e metadados próprios para definir
+  quadros, tempos, interrupções e âncora. Uma FSM visual compartilhada dispara
+  ataques nos eventos dos clips; os três sprites são exibidos em escala 2×.
+  Projétil do Hunter e efeitos de magia ainda estão pendentes; inimigos seguem
+  usando formas coloridas.
 - O ataque do Mage causa 12 de dano ao alvo principal e 6 aos inimigos a até
   135 px dele; somente o alvo principal pode receber Critical.
 - Cada sala tem três inimigos, combinando combatentes corpo a corpo e de longo
@@ -153,8 +155,9 @@ python -m unittest discover -s tests -v
 - `src/stage_manager.py`: progressão entre salas, fases e resultados.
 - `src/events.py`: eventos do jogo e habilidade passiva de fúria.
 - `src/scenes/`: menu, seleção de equipe e cena de batalha.
-- `assets/images/`: imagens de personagens e cenários; `duelist_min.json` descreve
-  as animações e a âncora do Duelist.
+- `assets/images/`: imagens de personagens e cenários; os arquivos `*_min.json`
+  descrevem as animações dos três aliados e `regras_animacao.json` compartilha
+  prioridades, interrupções e fade.
 
 O loop principal usa atualizações de lógica em passo fixo de 1/60 segundo e limita
 a renderização a 60 FPS. O jogo é local e para um jogador; multiplayer, contas,

@@ -88,6 +88,12 @@ class AreaAttackComponent {
     +secondary_damage_ratio
 }
 class TargetingComponent
+class AnimationStateComponent {
+    +state
+    +start_attack(target)
+    +on_damage()
+    +drain_events()
+}
 class SpriteComponent
 class Warrior <<compatibilidade>>
 class Mage <<compatibilidade>>
@@ -146,6 +152,7 @@ Entity *-- "0..1" MovementComponent
 Entity *-- "0..1" CombatComponent
 Entity *-- "0..1" AreaAttackComponent
 Entity *-- "0..1" TargetingComponent
+Entity *-- "0..1" AnimationStateComponent
 Entity *-- "0..1" SpriteComponent
 Component <|-- TransformComponent
 Component <|-- HealthComponent
@@ -153,7 +160,9 @@ Component <|-- MovementComponent
 Component <|-- CombatComponent
 Component <|-- AreaAttackComponent
 Component <|-- TargetingComponent
+Component <|-- AnimationStateComponent
 Component <|-- SpriteComponent
+SpriteComponent --> AnimationStateComponent : renderiza estado atual
 Entity <|-- Warrior
 Entity <|-- Mage
 

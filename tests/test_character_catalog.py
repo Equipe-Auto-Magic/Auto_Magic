@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from src.characters import CHARACTER_PROFILES, create_character
 from src.entity import (
+    AnimationStateComponent,
     AreaAttackComponent,
     CombatComponent,
     Entity,
@@ -49,6 +50,7 @@ class CharacterCatalogTests(unittest.TestCase):
                 combat = character.get_component(CombatComponent)
                 movement = character.get_component(MovementComponent)
                 sprite = character.get_component(SpriteComponent)
+                animation_state = character.get_component(AnimationStateComponent)
 
                 self.assertEqual(character.max_hp, stats[0])
                 self.assertEqual(character.attack_damage, stats[1])
@@ -56,6 +58,16 @@ class CharacterCatalogTests(unittest.TestCase):
                 self.assertEqual(movement.speed, stats[3])
                 self.assertEqual(combat.attack_range, stats[4])
                 self.assertIn("idle", sprite.animations)
+                self.assertIsNotNone(animation_state)
+                self.assertEqual(
+                    set(sprite.animations),
+                    {"move", "attack", "idle", "hurt", "dead"},
+                )
+                self.assertEqual(animation_state.display_scale, 2.0)
+                self.assertGreaterEqual(
+                    combat.cooldown,
+                    animation_state.animation_data.clips["attack"].duration,
+                )
                 self.assertEqual(character.name, CHARACTER_PROFILES[identifier].display_name)
                 self.assertEqual(CHARACTER_PROFILES[identifier].identifier, identifier)
                 self.assertTrue(CHARACTER_PROFILES[identifier].role)
@@ -77,6 +89,42 @@ class CharacterCatalogTests(unittest.TestCase):
 
 
 class CharacterAttackTests(unittest.TestCase):
+    def test_battle_applies_character_damage_at_attack_event(self):
+        for identifier, expected_damage in (
+            ("duelist", 18),
+            ("hunter", 9),
+            ("mage", 12),
+        ):
+            with self.subTest(identifier=identifier):
+                attacker = create_character(identifier, x=100, y=100)
+                primary = make_enemy("Primary", x=245)
+                attacker.set_opponent_team([primary])
+                attacker.get_component(TargetingComponent).state = "PREPARANDO"
+                combat = attacker.get_component(CombatComponent)
+                combat.cooldown_timer = combat.cooldown
+
+                scene = BattleScene.__new__(BattleScene)
+                scene.stage_manager = SimpleNamespace(
+                    state=StageState.COMBATE,
+                    update=lambda dt: None,
+                )
+                scene.time_aliados = [attacker]
+                scene.time_inimigos = [primary]
+                scene.rally_opportunities = []
+                scene.critical_opportunities = []
+                scene.critical_cooldown_timer = 0.0
+                scene.floating_texts = []
+                scene.is_paused = False
+
+                scene.update(0.0)
+                self.assertEqual(primary.current_hp, 100)
+
+                scene.update(0.149)
+                self.assertEqual(primary.current_hp, 100)
+
+                scene.update(0.002)
+                self.assertEqual(primary.current_hp, 100 - expected_damage)
+
     def test_duelist_attack_damages_only_its_primary_target(self):
         scene = make_test_scene()
         duelist = create_character("duelist", x=0, y=100)
