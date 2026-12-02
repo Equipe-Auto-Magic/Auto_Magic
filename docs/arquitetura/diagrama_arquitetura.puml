@@ -94,7 +94,12 @@ class AnimationStateComponent {
     +on_damage()
     +drain_events()
 }
+class SpriteAnimationData
+class AnimationRules
+class ProjectileData
 class SpriteComponent
+class MagicOrbEffect
+class ArrowProjectileEffect
 class Warrior <<compatibilidade>>
 class Mage <<compatibilidade>>
 
@@ -163,6 +168,11 @@ Component <|-- TargetingComponent
 Component <|-- AnimationStateComponent
 Component <|-- SpriteComponent
 SpriteComponent --> AnimationStateComponent : renderiza estado atual
+AnimationStateComponent --> SpriteAnimationData : clips e evento de ataque
+AnimationStateComponent --> AnimationRules : prioridade e interrupções
+SpriteAnimationData o-- "0..1" ProjectileData
+MagicOrbEffect ..> Entity : origem e alvo visuais
+ArrowProjectileEffect ..> Entity : atacante e alvo
 Entity <|-- Warrior
 Entity <|-- Mage
 
@@ -171,6 +181,8 @@ BattleScene o-- "0..*" Entity : aliados e inimigos
 BattleScene o-- "0..*" RallyOpportunity
 BattleScene o-- "0..*" CriticalOpportunity
 BattleScene o-- "0..*" FloatingText
+BattleScene o-- "0..*" MagicOrbEffect
+BattleScene o-- "0..*" ArrowProjectileEffect
 StageManager --> "0..*" StageConfig
 StageConfig *-- "1..*" RoomConfig
 RoomConfig *-- "0..*" EnemyConfig
@@ -196,5 +208,11 @@ note right of EnemyFactory
   Warrior e Mage existem como subclasses de
   compatibilidade, mas não são instanciadas
   no fluxo atual da batalha.
+end note
+
+note right of MagicOrbEffect
+  Efeitos visuais coordenados pela BattleScene.
+  O dano continua sendo resolvido pela lógica
+  de combate, não pelos efeitos.
 end note
 @enduml

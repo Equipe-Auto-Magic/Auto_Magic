@@ -5,11 +5,13 @@ peças independentes que cuidam de dados, comportamento e apresentação. Assim,
 mago e inimigos compartilham a mesma estrutura, mas podem ter atributos e equipes
 diferentes.
 
+O PDF de apresentação é um material didático complementar e representa um snapshot
+anterior da arquitetura. Este documento descreve o estado atual do código.
+
 ## Entidade e componentes
 
 A `Entity` funciona como contêiner: identifica a unidade e mantém seus componentes.
-No jogo, cada combatente compartilha os componentes de entidade abaixo; ataques
-em área usam um componente adicional:
+Os componentes são adicionados conforme a função da unidade:
 
 | Componente | Responsabilidade |
 | --- | --- |
@@ -26,7 +28,10 @@ Os três aliados carregam os spritesheets e metadados próprios
 (`duelist_min`, `hunter_min`, `mage_min`). Todos compartilham a lógica da FSM,
 mas usam dimensões de célula, âncoras e eventos definidos em seus JSONs. Os sprites
 são apresentados a 2×; a âncora mantém os pés no mesmo ponto do mundo, inclusive
-ao espelhar. Inimigos continuam desenhados com formas e cores.
+ao espelhar. Na composição atual, todos os combatentes têm componentes de posição,
+vida, movimento, combate, seleção de alvo e sprite; os aliados também têm
+`AnimationStateComponent`, e o Mage tem `AreaAttackComponent`. Inimigos continuam
+desenhados com formas e cores e não usam a FSM visual dos aliados.
 
 ## Como os componentes trabalham juntos
 
@@ -42,8 +47,11 @@ ao espelhar. Inimigos continuam desenhados com formas e cores.
    comandos de ataque/dano/morte. Regras compartilhadas controlam prioridade e
    interrupções; o `SpriteComponent` apenas desenha o quadro que a FSM seleciona.
 6. No quadro de evento do ataque, a FSM entrega o alvo travado à `BattleScene`,
-   que aplica o dano. Projéteis visuais do Hunter e efeitos de magia ainda estão
-   adiados; por enquanto o efeito é resolvido diretamente no evento do clip.
+   que aplica o dano. Duelist e Mage resolvem o ataque nesse evento; o Mage inicia
+   o orbe no começo do clip e sincroniza o impacto elétrico ao evento. O evento
+   `disparo` do Hunter cria um projétil parabólico; a `BattleScene` aplica o dano
+   quando a flecha chega ao alvo. Um Critical válido cria uma flecha penetrante
+   visual sem alterar o dano bônus imediato.
 7. Como observadora de `dano_recebido`, a `BattleScene` registra janelas de reação:
    o jogador pode clicar no aliado ferido para ativar Rally ou no inimigo atingido
    para ativar Critical. O evento registra o resultado do dano, mas não delega a

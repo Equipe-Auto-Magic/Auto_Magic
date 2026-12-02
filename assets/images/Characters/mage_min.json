@@ -21,22 +21,22 @@
      "col": 0,
      "row": 0,
      "origem_id": 4,
-     "duracao_ms": 125
+     "duracao_ms": 140
     },
     {
      "col": 1,
      "row": 0,
      "origem_id": 3,
-     "duracao_ms": 125
+     "duracao_ms": 140
     },
     {
      "col": 2,
      "row": 0,
      "origem_id": 2,
-     "duracao_ms": 125
+     "duracao_ms": 140
     }
    ],
-   "duracao_total_ms": 375
+   "duracao_total_ms": 420
   },
   "attack": {
    "loop": false,
@@ -45,23 +45,23 @@
      "col": 0,
      "row": 1,
      "origem_id": 26,
-     "duracao_ms": 150
+     "duracao_ms": 200
     },
     {
      "col": 1,
      "row": 1,
      "origem_id": "23+22",
-     "duracao_ms": 80,
+     "duracao_ms": 100,
      "evento": "impacto"
     },
     {
      "col": 2,
      "row": 1,
      "origem_id": 17,
-     "duracao_ms": 200
+     "duracao_ms": 280
     }
    ],
-   "duracao_total_ms": 430
+   "duracao_total_ms": 580
   },
   "idle": {
    "loop": true,
@@ -70,16 +70,16 @@
      "col": 0,
      "row": 2,
      "origem_id": 20,
-     "duracao_ms": 333
+     "duracao_ms": 380
     },
     {
      "col": 1,
      "row": 2,
      "origem_id": 21,
-     "duracao_ms": 333
+     "duracao_ms": 380
     }
    ],
-   "duracao_total_ms": 666
+   "duracao_total_ms": 760
   },
   "hurt": {
    "loop": false,
@@ -88,10 +88,10 @@
      "col": 0,
      "row": 3,
      "origem_id": 26,
-     "duracao_ms": 300
+     "duracao_ms": 350
     }
    ],
-   "duracao_total_ms": 300
+   "duracao_total_ms": 350
   },
   "dead": {
    "loop": false,
@@ -109,7 +109,7 @@
  "combate": {
   "quadro_evento": 1,
   "tipo_evento": "impacto",
-  "duracao_total_ms": 430,
+  "duracao_total_ms": 580,
   "recarga_ms": null,
   "nota_recarga": "Contada desde o inicio do ataque; nunca menor que duracao_total_ms."
  },

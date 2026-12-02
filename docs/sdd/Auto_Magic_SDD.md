@@ -96,8 +96,8 @@ atributos ou regras de combate.
 | Identificador | Asset | Papel decidido |
 | --- | --- | --- |
 | `duelist` | `duelist_min.json` + `duelist_min.png` | Linha de frente, combate corpo a corpo |
-| `hunter` | `PC - Hunter.png` | Atacante rápido à distância, focado em alvo único |
-| `mage` | `PC - Mage.png` | Conjurador de dano em área |
+| `hunter` | `hunter_min.json` + `hunter_min.png` | Atacante rápido à distância, focado em alvo único |
+| `mage` | `mage_min.json` + `mage_min.png` | Conjurador de dano em área |
 
 A equipe inicial terá **dois personagens distintos escolhidos entre os três**.
 Ela permanece fixa durante a campanha e mantém a vida entre salas. Cura e
@@ -172,15 +172,20 @@ tela para que toda opção apresentada seja um combatente funcional.
   identificadores estáveis, atributos e asset associado.
 - Duelist mantém os valores e o comportamento corpo a corpo atuais.
 - Hunter usa os valores aprovados e ataca um único alvo.
+- A FSM inicia o disparo do Hunter no evento `disparo`; a flecha percorre uma
+  trajetória parabólica e o dano é aplicado ao chegar ao alvo. Um Critical válido
+  aplica o bônus no clique e acrescenta uma flecha visual penetrante.
 - Mage usa o sprite aprovado, mantém os atributos atuais e aplica a regra de
   dano em área da seção 3.3.
 - A área não atinge aliados ou inimigos fora do raio e não gera Critical para
   alvos secundários.
 - As regras essenciais podem ser testadas sem abrir a interface gráfica.
 
-**Estado:** concluída. Os três perfis e assets estão integrados; o teste de
-combate cobre o ataque de alvo único do Duelist e do Hunter, além da área e da
-elegibilidade de Critical do Mage.
+**Estado:** concluída. Os três perfis, spritesheets e metadados estão integrados à
+FSM visual compartilhada. A flecha do Hunter causa dano no impacto; o Mage mostra
+um orbe e um impacto elétrico sincronizados ao evento de dano. Testes cobrem os
+ataques, a área e a elegibilidade de Critical do Mage, a trajetória e o impacto
+da flecha, os dados de animação e a seleção de equipe.
 
 ### Fase 2 — Seleção de equipe
 
@@ -291,8 +296,17 @@ definidos; esgotamento e expiração têm testes.
   definido pelo clip. O cooldown começa no início do ataque e nunca é inferior à
   duração do clip.
 - Os três aliados usam escala 2× e mantêm os pés ancorados ao espelhar.
-- O projétil do Hunter e efeitos de magia foram deixados pendentes a pedido; o
-  dano deles ainda é aplicado diretamente no evento da animação.
+- Os quadros de movimento duram 140 ms, os de idle 380 ms e os de dano 350 ms.
+  O corpo permanece visível por 1200 ms após a morte e então desaparece em um
+  fade de 600 ms.
+- O Mage lança um orbe em arco no início do clip e exibe o impacto elétrico
+  expansivo no evento da animação; o dano do Mage permanece sincronizado a esse
+  evento. O Hunter lança uma flecha parabólica no evento `disparo`, e o dano e a
+  oportunidade de Critical são gerados ao atingir o alvo. Um Critical válido
+  aplica o bônus de dano no clique e mostra uma segunda flecha atravessando o alvo.
+- Os clips de ataque foram ampliados para 580 ms (Duelist e Mage) e 620 ms
+  (Hunter), com recuperação suficiente para a flecha chegar dentro da animação.
+  Cooldowns, janelas Rally/Critical e transições de sala permanecem inalterados.
 
 ## 6. Decisões ainda em aberto
 

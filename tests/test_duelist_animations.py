@@ -40,7 +40,7 @@ class DuelistAnimationTests(unittest.TestCase):
         self.assertEqual(len(sprite.animations["dead"]), 1)
         self.assertAlmostEqual(
             animation_state.animation_data.clips["attack"].frames[0].duration,
-            0.15,
+            0.2,
         )
         self.assertEqual(
             animation_state.animation_data.clips["attack"].frames[1].event,
@@ -68,7 +68,7 @@ class DuelistAnimationTests(unittest.TestCase):
         entity.get_component(TargetingComponent).state = EntityState.PREPARANDO
 
         self.assertTrue(animation_state.start_attack(target))
-        animation_state.update(0.15)
+        animation_state.update(0.2)
         events = animation_state.drain_events()
 
         self.assertEqual(animation_state.state, AnimationState.ATTACK)
@@ -77,7 +77,7 @@ class DuelistAnimationTests(unittest.TestCase):
         self.assertIs(events[0].target, target)
         self.assertEqual(target.current_hp, target.max_hp)
 
-        animation_state.update(0.28)
+        animation_state.update(0.38)
         self.assertEqual(animation_state.state, AnimationState.IDLE)
         self.assertEqual(animation_state.drain_events(), [])
 
@@ -87,13 +87,13 @@ class DuelistAnimationTests(unittest.TestCase):
         entity.target = target
         entity.get_component(TargetingComponent).state = EntityState.PREPARANDO
         animation_state.start_attack(target)
-        animation_state.update(0.1)
+        animation_state.update(0.15)
 
         entity.take_damage(5, attacker=target)
 
         self.assertEqual(animation_state.state, AnimationState.HURT)
         self.assertEqual(animation_state.drain_events(), [])
-        animation_state.update(0.3)
+        animation_state.update(0.36)
         self.assertEqual(animation_state.state, AnimationState.IDLE)
 
     def test_damage_after_attack_event_does_not_interrupt_attack(self):
@@ -102,13 +102,13 @@ class DuelistAnimationTests(unittest.TestCase):
         entity.target = target
         entity.get_component(TargetingComponent).state = EntityState.PREPARANDO
         animation_state.start_attack(target)
-        animation_state.update(0.15)
+        animation_state.update(0.2)
         animation_state.drain_events()
 
         entity.take_damage(5, attacker=target)
 
         self.assertEqual(animation_state.state, AnimationState.ATTACK)
-        animation_state.update(0.28)
+        animation_state.update(0.38)
         self.assertEqual(animation_state.state, AnimationState.IDLE)
 
     def test_hurt_does_not_restart_on_repeated_damage(self):
@@ -155,13 +155,13 @@ class DuelistAnimationTests(unittest.TestCase):
     def test_dead_body_fades_after_hold_period(self):
         entity, sprite, animation_state = self.make_duelist()
         entity.take_damage(entity.max_hp)
-        animation_state.update(1.0)
+        animation_state.update(1.2)
 
         self.assertEqual(sprite.animation_name, "dead")
         self.assertEqual(animation_state.alpha, 255)
         self.assertFalse(sprite.animation_finished)
 
-        animation_state.update(0.5)
+        animation_state.update(0.6)
 
         self.assertEqual(animation_state.alpha, 0)
         self.assertTrue(sprite.animation_finished)

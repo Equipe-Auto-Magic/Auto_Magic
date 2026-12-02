@@ -5,6 +5,7 @@ import pygame
 from src import config
 from src.characters import create_character
 from src.entity import (
+    AnimationState,
     AnimationStateComponent,
     AreaAttackComponent,
     CombatComponent,
@@ -12,6 +13,7 @@ from src.entity import (
     TargetingComponent,
     SpriteComponent,
 )
+from src.effects import ArrowProjectileEffect, MagicOrbEffect
 from src.scenes.base_scene import BaseScene
 from src.events import DamageEvent, Observador, gerenciador_eventos, BuffDeFuria
 from src.stage_manager import StageManager, StageState
@@ -93,6 +95,8 @@ class BattleScene(BaseScene, Observador):
 
         # Lista de textos flutuantes de dano
         self.floating_texts = []
+        self.magic_effects = []
+        self.projectiles = []
         self.is_paused = False
         self.exit_confirmation = False
 
@@ -282,6 +286,7 @@ class BattleScene(BaseScene, Observador):
                 config.COLOR_STATE_ATTACKING
             )
         )
+        self._launch_critical_arrow(opportunity)
 
     def _update_reaction_opportunities(self, dt: float, blocked: bool) -> None:
         if blocked:
@@ -446,6 +451,122 @@ class BattleScene(BaseScene, Observador):
                 )
             )
 
+    def _launch_hunter_arrow(self, attacker: Entity, target: Entity) -> None:
+        animation_state = attacker.get_component(AnimationStateComponent)
+        sprite = attacker.get_component(SpriteComponent)
+        if (
+            not animation_state
+            or not sprite
+            or not animation_state.animation_data.projectile
+            or not animation_state.projectile_surface
+        ):
+            raise RuntimeError("O Hunter precisa dos dados e da imagem da flecha.")
+
+        projectile_data = animation_state.animation_data.projectile
+        self.projectiles.append(
+            ArrowProjectileEffect(
+                image=animation_state.projectile_surface,
+                tip=(
+                    round(projectile_data.tip[0] * projectile_data.display_scale),
+                    round(projectile_data.tip[1] * projectile_data.display_scale),
+                ),
+                attacker=attacker,
+                target=target,
+                start=sprite.world_position_from_frame_point(
+                    projectile_data.source_point
+                ),
+                speed_px_per_second=projectile_data.speed_px_per_second,
+            )
+        )
+
+    def _launch_critical_arrow(self, opportunity: CriticalOpportunity) -> None:
+        attacker = opportunity.attacker
+        target = opportunity.enemy
+        animation_state = attacker.get_component(AnimationStateComponent)
+        if (
+            not animation_state
+            or not animation_state.animation_data.projectile
+            or not animation_state.projectile_surface
+        ):
+            return
+
+        projectile_data = animation_state.animation_data.projectile
+        direction = 1 if target.rect.centerx >= attacker.rect.centerx else -1
+        start = (target.rect.centerx - direction * 55, target.rect.centery - 10)
+        destination = (
+            target.rect.centerx + direction * 100,
+            target.rect.centery + 4,
+        )
+        self.projectiles.append(
+            ArrowProjectileEffect(
+                image=animation_state.projectile_surface,
+                tip=(
+                    round(projectile_data.tip[0] * projectile_data.display_scale),
+                    round(projectile_data.tip[1] * projectile_data.display_scale),
+                ),
+                attacker=attacker,
+                target=target,
+                start=start,
+                destination=destination,
+                speed_px_per_second=projectile_data.speed_px_per_second,
+                piercing=True,
+            )
+        )
+
+    def _update_projectiles(self, dt: float) -> None:
+        for projectile in self.projectiles[:]:
+            projectile.update(dt)
+            if projectile.impact_pending:
+                projectile.register_impact()
+                if not projectile.piercing and projectile.target.is_alive():
+                    self._resolve_attack(projectile.attacker, projectile.target)
+            if projectile.finished:
+                self.projectiles.remove(projectile)
+
+    def _launch_magic_orb(self, attacker: Entity, target: Entity) -> None:
+        animation_state = attacker.get_component(AnimationStateComponent)
+        if not animation_state:
+            return
+        attack_clip = animation_state.animation_data.clips["attack"]
+        event_frame = animation_state.animation_data.attack_event_frame
+        flight_seconds = sum(
+            frame.duration or 0.0 for frame in attack_clip.frames[:event_frame]
+        )
+        area_attack = attacker.get_component(AreaAttackComponent)
+        self.magic_effects.append(
+            MagicOrbEffect(
+                source_entity=attacker,
+                target_entity=target,
+                impact_radius=area_attack.radius if area_attack else 36.0,
+                flight_seconds=flight_seconds,
+            )
+        )
+
+    def _trigger_magic_impact(self, attacker: Entity, target: Entity) -> None:
+        for effect in self.magic_effects:
+            if (
+                effect.source_entity is attacker
+                and effect.target_entity is target
+                and effect.awaiting_impact
+            ):
+                effect.trigger_impact()
+                return
+
+    def _cancel_invalid_magic_effects(self) -> None:
+        for effect in self.magic_effects:
+            if not effect.awaiting_impact:
+                continue
+            animation_state = effect.source_entity.get_component(
+                AnimationStateComponent
+            )
+            if (
+                not effect.source_entity.is_alive()
+                or not effect.target_entity.is_alive()
+                or not animation_state
+                or animation_state.state != AnimationState.ATTACK
+            ):
+                effect.cancel()
+
     def update(self, dt: float):
         if self.is_paused:
             return
@@ -455,6 +576,11 @@ class BattleScene(BaseScene, Observador):
             ft.update(dt)
             if ft.is_dead():
                 self.floating_texts.remove(ft)
+
+        for effect in self.magic_effects[:]:
+            effect.update(dt)
+            if effect.finished:
+                self.magic_effects.remove(effect)
 
         # Atualiza a máquina de estados do StageManager
         action = self.stage_manager.update(dt)
@@ -470,6 +596,12 @@ class BattleScene(BaseScene, Observador):
 
         # Durante transições ou fim de jogo, o combate direto fica pausado
         if is_transition or is_game_over:
+            for effect in self.magic_effects:
+                if effect.awaiting_impact:
+                    effect.cancel()
+            for projectile in self.projectiles:
+                projectile.cancel()
+            self.projectiles.clear()
             for entidade in self.todas_entidades():
                 animation_state = entidade.get_component(AnimationStateComponent)
                 if animation_state:
@@ -479,6 +611,8 @@ class BattleScene(BaseScene, Observador):
                 if sprite:
                     sprite.update(dt)
             return
+
+        self._update_projectiles(dt)
 
         # Atualiza movimentação/estado dos personagens
         for entidade in self.todas_entidades():
@@ -493,7 +627,26 @@ class BattleScene(BaseScene, Observador):
             for animation_event in animation_state.drain_events():
                 target = animation_event.target
                 if target and target.is_alive():
-                    self._resolve_attack(attacker, target)
+                    if (
+                        attacker.name == "Hunter"
+                        and animation_event.event_type
+                        == animation_state.animation_data.attack_event_type
+                    ):
+                        self._launch_hunter_arrow(attacker, target)
+                    elif attacker.name == "Mage":
+                        self._trigger_magic_impact(attacker, target)
+                        self._resolve_attack(attacker, target)
+                    else:
+                        self._resolve_attack(attacker, target)
+                elif attacker.name == "Mage":
+                    for effect in self.magic_effects:
+                        if (
+                            effect.source_entity is attacker
+                            and effect.target_entity is target
+                        ):
+                            effect.cancel()
+
+        self._cancel_invalid_magic_effects()
 
         if self.stage_manager.state != StageState.COMBATE:
             for entity in self.todas_entidades():
@@ -506,6 +659,8 @@ class BattleScene(BaseScene, Observador):
         for attacker in self.todas_entidades():
             if attacker.can_attack() and attacker.target is not None and attacker.target.is_alive():
                 if attacker.start_attack_animation(attacker.target):
+                    if attacker.name == "Mage":
+                        self._launch_magic_orb(attacker, attacker.target)
                     attacker.reset_cooldown()
                     continue
                 if attacker.get_component(AnimationStateComponent):
@@ -538,6 +693,11 @@ class BattleScene(BaseScene, Observador):
         # Desenha autonomamente todas as Entidades
         for entidade in self.todas_entidades():
             entidade.draw(surface, self.game.font_bold, self.game.font_small)
+
+        for effect in self.magic_effects:
+            effect.draw(surface)
+        for projectile in self.projectiles:
+            projectile.draw(surface)
 
         self._draw_reaction_targets(surface)
         self._draw_reaction_status(surface)

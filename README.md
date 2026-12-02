@@ -2,20 +2,19 @@
 
 **Auto Magic** é um RPG de fantasia com combate automático, desenvolvido em Python
 com Pygame-CE. O jogador conduz uma equipe de heróis por uma floresta ameaçada por
-forças sombrias. A equipe luta sozinha; a estratégia está em escolher os heróis e
-prepará-los para cada encontro.
+forças sombrias. A equipe luta sozinha; a estratégia está na escolha dos heróis e
+nas intervenções pontuais durante o combate.
 
 ## A aventura
 
-Uma força sombria corrompe as criaturas da Floresta Sombria e avança em direção ao
-Santuário Oculto. Um guerreiro e um mago partem para investigar a ameaça e enfrentar
-o Lorde Bruxo. A campanha planejada é curta: duas regiões e quatro salas, com
-encontros progressivamente mais difíceis.
+Na premissa planejada, uma força sombria corrompe as criaturas da Floresta Sombria
+e avança em direção ao Santuário Oculto. A campanha implementada tem duas regiões
+e quatro salas, com encontros progressivamente mais difíceis.
 
-Antes de cada batalha, a visão do jogo é permitir que o jogador examine os inimigos
-e organize sua equipe. Quando o combate começa, os heróis escolhem alvos, avançam
-até o alcance de ataque e lutam automaticamente. O jogador acompanha a vida, a
-recarga e os estados dos combatentes, e ajusta a formação antes do próximo encontro.
+Como visão futura, o jogo poderá permitir que o jogador examine os inimigos e
+organize a equipe antes de cada batalha. No MVP atual, a equipe é escolhida uma
+única vez antes da campanha; durante o combate, os heróis selecionam alvos, avançam
+até o alcance e lutam automaticamente.
 
 O jogador escolhe dois personagens distintos entre Duelist, Hunter e Mage antes
 da campanha. A equipe permanece fixa durante as quatro salas e conserva a vida
@@ -40,8 +39,15 @@ entre encontros. Não há uma tela de preparação tática após a seleção.
 - Duelist, Hunter e Mage usam spritesheets e metadados próprios para definir
   quadros, tempos, interrupções e âncora. Uma FSM visual compartilhada dispara
   ataques nos eventos dos clips; os três sprites são exibidos em escala 2×.
-  Projétil do Hunter e efeitos de magia ainda estão pendentes; inimigos seguem
-  usando formas coloridas.
+  O ataque do Mage lança um orbe em arco no início do clip e mostra o impacto
+  elétrico expansivo junto ao dano. O Hunter lança uma flecha em trajetória
+  parabólica; o dano e a oportunidade de Critical surgem no impacto. Ao ativar
+  Critical, o bônus de dano é aplicado imediatamente e uma flecha visual
+  atravessa o alvo. Inimigos seguem usando formas coloridas.
+- Os ataques dos aliados têm clips mais longos para melhorar a leitura visual:
+  580 ms para Duelist e Mage, 620 ms para Hunter. Os quadros de movimento duram
+  140 ms, os de idle 380 ms e os de dano 350 ms; a morte permanece visível por
+  1200 ms antes de um fade de 600 ms. Cooldowns e janelas de reação continuam iguais.
 - O ataque do Mage causa 12 de dano ao alvo principal e 6 aos inimigos a até
   135 px dele; somente o alvo principal pode receber Critical.
 - Cada sala tem três inimigos, combinando combatentes corpo a corpo e de longo
@@ -108,28 +114,40 @@ python -m unittest discover -s tests -v
 ├── main.py
 ├── pyproject.toml
 ├── assets/
+│   ├── Projectiles/
+│   │   └── hunter_flecha.png
 │   └── images/
+│       ├── backgrounds/
 │       └── Characters/
 │           ├── duelist_min.json
 │           ├── duelist_min.png
-│           ├── PC - Hunter.png
-│           └── PC - Mage.png
+│           ├── hunter_min.json
+│           ├── hunter_min.png
+│           ├── mage_min.json
+│           ├── mage_min.png
+│           └── regras_animacao.json
 ├── docs/
-│   ├── componentes/
-│   │   └── Componentes.md
-│   ├── sdd/
-│   │   └── Auto_Magic_SDD.md
 │   ├── arquitetura/
 │   │   ├── diagrama_arquitetura.puml
 │   │   └── diagrama_fluxo_eventos.puml
+│   ├── componentes/
+│   │   ├── Apresentacao_Componentes_Auto_Magic.pdf
+│   │   └── Componentes.md
+│   ├── sdd/
+│   │   └── Auto_Magic_SDD.md
 │   ├── entidades/
 │   │   ├── Apresentacao_Entidades_Auto_Magic.pdf
 │   │   └── Entidades.md
 │   └── sgdd/
 │       └── SGDD_Auto_Magic.md
+├── tests/
+│   ├── test_character_catalog.py
+│   └── test_magic_effects.py
 └── src/
+    ├── animation_data.py
     ├── characters.py
     ├── config.py
+    ├── effects.py
     ├── entity.py
     ├── events.py
     ├── game.py
@@ -148,10 +166,13 @@ python -m unittest discover -s tests -v
 - [Diagrama UML de classes](docs/arquitetura/diagrama_arquitetura.puml): estrutura do jogo, cenas, entidades, componentes e progressão.
 - [Diagrama UML de eventos](docs/arquitetura/diagrama_fluxo_eventos.puml): sequência do dano, eventos Observer e reações manuais.
 - [Entidades do jogo](docs/entidades/Entidades.md): perfis, comportamento e inimigos do MVP.
-- [Apresentação das entidades](docs/entidades/Apresentacao_Entidades_Auto_Magic.pdf): visão visual dos combatentes e de seu ciclo de comportamento.
+- [Apresentação das entidades](docs/entidades/Apresentacao_Entidades_Auto_Magic.pdf): material visual de apoio; consulte `Entidades.md` para o estado atual.
+- [Apresentação dos componentes](docs/componentes/Apresentacao_Componentes_Auto_Magic.pdf): apresentação didática complementar; consulte `Componentes.md` para o estado atual.
 - `src/stage_data.py`: configuração das fases, salas e inimigos.
 - `src/characters.py`: perfis de combate e fábrica dos aliados.
 - `src/entity.py`: entidades e componentes de vida, movimento, combate e apresentação.
+- `src/animation_data.py`: leitura e validação dos dados de animação.
+- `src/effects.py`: efeitos visuais do orbe mágico, do impacto elétrico e das flechas.
 - `src/stage_manager.py`: progressão entre salas, fases e resultados.
 - `src/events.py`: eventos do jogo e habilidade passiva de fúria.
 - `src/scenes/`: menu, seleção de equipe e cena de batalha.

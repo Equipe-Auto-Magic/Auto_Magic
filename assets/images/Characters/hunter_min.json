@@ -21,22 +21,22 @@
      "col": 0,
      "row": 0,
      "origem_id": 9,
-     "duracao_ms": 125
+     "duracao_ms": 140
     },
     {
      "col": 1,
      "row": 0,
      "origem_id": 10,
-     "duracao_ms": 125
+     "duracao_ms": 140
     },
     {
      "col": 2,
      "row": 0,
      "origem_id": 11,
-     "duracao_ms": 125
+     "duracao_ms": 140
     }
    ],
-   "duracao_total_ms": 375
+   "duracao_total_ms": 420
   },
   "attack": {
    "loop": false,
@@ -45,23 +45,23 @@
      "col": 0,
      "row": 1,
      "origem_id": 34,
-     "duracao_ms": 150
+     "duracao_ms": 200
     },
     {
      "col": 1,
      "row": 1,
      "origem_id": 35,
-     "duracao_ms": 80,
+     "duracao_ms": 100,
      "evento": "disparo"
     },
     {
      "col": 2,
      "row": 1,
      "origem_id": 20,
-     "duracao_ms": 200
+     "duracao_ms": 320
     }
    ],
-   "duracao_total_ms": 430
+   "duracao_total_ms": 620
   },
   "idle": {
    "loop": true,
@@ -70,16 +70,16 @@
      "col": 0,
      "row": 2,
      "origem_id": 7,
-     "duracao_ms": 333
+     "duracao_ms": 380
     },
     {
      "col": 1,
      "row": 2,
      "origem_id": 8,
-     "duracao_ms": 333
+     "duracao_ms": 380
     }
    ],
-   "duracao_total_ms": 666
+   "duracao_total_ms": 760
   },
   "hurt": {
    "loop": false,
@@ -88,10 +88,10 @@
      "col": 0,
      "row": 3,
      "origem_id": 13,
-     "duracao_ms": 300
+     "duracao_ms": 350
     }
    ],
-   "duracao_total_ms": 300
+   "duracao_total_ms": 350
   },
   "dead": {
    "loop": false,
@@ -109,13 +109,13 @@
  "combate": {
   "quadro_evento": 1,
   "tipo_evento": "disparo",
-  "duracao_total_ms": 430,
+  "duracao_total_ms": 620,
   "recarga_ms": null,
   "nota_recarga": "Contada desde o inicio do ataque; nunca menor que duracao_total_ms."
  },
  "creditos": "Sprites de Tales of Destiny II (PlayStation), (c) Namco / Bandai Namco. Uso exclusivamente academico, como placeholder; sem fins comerciais.",
  "projetil": {
-  "arquivo": "hunter_flecha.png",
+  "arquivo": "../../Projectiles/hunter_flecha.png",
   "tamanho": [
    46,
    12
@@ -125,8 +125,9 @@
    6
   ],
   "origem_id": 29,
-  "ponto_de_saida": null,
-  "velocidade_px_s": null,
+  "ponto_de_saida": [48, 31],
+  "escala_exibicao": 2.0,
+  "velocidade_px_s": 1400,
   "nota": "Flecha apontando para a direita da tela; nasce no quadro de evento (disparo) e se move por codigo. Ponto de saida e velocidade a definir."
  }
 }

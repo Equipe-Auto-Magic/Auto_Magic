@@ -653,6 +653,23 @@ class AnimationStateComponent(Component):
                 frames.append(sheet.subsurface(rect).copy())
             self.animations[clip_name] = frames
 
+        self.projectile_surface: Optional[pygame.Surface] = None
+        if animation_data.projectile:
+            projectile = animation_data.projectile
+            image = pygame.image.load(str(projectile.image_path))
+            if image.get_size() != projectile.size:
+                raise ValueError(
+                    f"Projectile image size {image.get_size()} does not match "
+                    f"metadata size {projectile.size}"
+                )
+            self.projectile_surface = pygame.transform.scale(
+                image,
+                (
+                    round(projectile.size[0] * projectile.display_scale),
+                    round(projectile.size[1] * projectile.display_scale),
+                ),
+            )
+
         self.state = AnimationState.IDLE
         self.frame_index = 0
         self.frame_elapsed = 0.0
@@ -1110,6 +1127,33 @@ class SpriteComponent(Component):
             draw_x + self.width // 2 - anchor_x,
             draw_y + self.height - anchor_y,
         )
+
+    def world_position_from_frame_point(
+        self,
+        point: tuple[int, int],
+    ) -> tuple[float, float]:
+        if not self.entity or not self.animation_state_component:
+            raise ValueError("A frame point requires an animated entity.")
+
+        frame = self.animation_state_component.current_frame
+        display_size = (
+            round(frame.get_width() * self.display_scale),
+            round(frame.get_height() * self.display_scale),
+        )
+        transform = self.entity.get_component(TransformComponent)
+        draw_x = int(transform.x if transform else 0) + self.shake_offset_x
+        draw_y = int(transform.y if transform else 0) + self.shake_offset_y
+        frame_x, frame_y = self._character_draw_position(
+            frame,
+            draw_x,
+            draw_y,
+            display_size,
+        )
+        point_x = round(point[0] * display_size[0] / frame.get_width())
+        if self._should_flip_horizontally():
+            point_x = display_size[0] - point_x
+        point_y = round(point[1] * display_size[1] / frame.get_height())
+        return frame_x + point_x, frame_y + point_y
 
     def _should_flip_horizontally(self) -> bool:
         if not self.entity:

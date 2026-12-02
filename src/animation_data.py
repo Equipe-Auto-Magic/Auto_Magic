@@ -34,6 +34,16 @@ class AnimationRules:
 
 
 @dataclass(frozen=True)
+class ProjectileData:
+    image_path: Path
+    size: tuple[int, int]
+    tip: tuple[int, int]
+    source_point: tuple[int, int]
+    display_scale: float
+    speed_px_per_second: float
+
+
+@dataclass(frozen=True)
 class SpriteAnimationData:
     sheet_path: Path
     cell_size: tuple[int, int]
@@ -43,6 +53,7 @@ class SpriteAnimationData:
     clips: dict[str, AnimationClip]
     attack_event_frame: int
     attack_event_type: str
+    projectile: ProjectileData | None
 
 
 def _positive_integer_pair(value: Any, field: str) -> tuple[int, int]:
@@ -239,6 +250,63 @@ def load_animation_data(
     ):
         raise ValueError("O quadro/evento de combate não corresponde ao clip attack.")
 
+    projectile = None
+    raw_projectile = data.get("projetil")
+    if raw_projectile is not None:
+        if not isinstance(raw_projectile, dict):
+            raise ValueError("'projetil' deve ser um objeto.")
+        projectile_name = raw_projectile.get("arquivo")
+        if not isinstance(projectile_name, str) or not projectile_name:
+            raise ValueError("'projetil.arquivo' deve indicar a imagem.")
+        projectile_path = (json_path.parent / projectile_name).resolve()
+        try:
+            projectile_path.relative_to(config.PROJECT_ROOT.resolve())
+        except ValueError:
+            raise ValueError(
+                "A imagem do projétil deve estar dentro do diretório do projeto."
+            ) from None
+
+        projectile_size = _positive_integer_pair(
+            raw_projectile.get("tamanho"),
+            "projetil.tamanho",
+        )
+        tip = raw_projectile.get("ponta")
+        source_point = raw_projectile.get("ponto_de_saida")
+        for point, field, bounds in (
+            (tip, "projetil.ponta", projectile_size),
+            (source_point, "projetil.ponto_de_saida", (cell_width, cell_height)),
+        ):
+            if (
+                not isinstance(point, list)
+                or len(point) != 2
+                or any(type(value) is not int for value in point)
+                or any(value < 0 or value >= limit for value, limit in zip(point, bounds))
+            ):
+                raise ValueError(f"'{field}' está fora dos limites configurados.")
+
+        projectile_scale = raw_projectile.get("escala_exibicao")
+        projectile_speed = raw_projectile.get("velocidade_px_s")
+        for value, field in (
+            (projectile_scale, "projetil.escala_exibicao"),
+            (projectile_speed, "projetil.velocidade_px_s"),
+        ):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value <= 0
+            ):
+                raise ValueError(f"'{field}' deve ser um número positivo.")
+
+        projectile = ProjectileData(
+            image_path=projectile_path,
+            size=projectile_size,
+            tip=(tip[0], tip[1]),
+            source_point=(source_point[0], source_point[1]),
+            display_scale=float(projectile_scale),
+            speed_px_per_second=float(projectile_speed),
+        )
+
     return SpriteAnimationData(
         sheet_path=sheet_path,
         cell_size=(cell_width, cell_height),
@@ -248,4 +316,5 @@ def load_animation_data(
         clips=clips,
         attack_event_frame=event_frame,
         attack_event_type=event_type,
+        projectile=projectile,
     )

@@ -15,8 +15,22 @@ participant "BuffDeFuria\n(Observador)" as Fury
 
 BattleScene -> Attacker: verifica can_attack() e alvo
 Attacker --> BattleScene: pronto e com alvo válido
-BattleScene -> Target: take_damage(dano, atacante)
-Target -> Health: take_damage(dano, atacante)
+BattleScene -> Attacker: inicia clip de ataque e reseta recarga
+alt Mage
+    BattleScene -> BattleScene: inicia orbe visual no começo do clip
+end
+Attacker -> BattleScene: emite evento de ataque do clip
+alt Hunter
+    BattleScene -> BattleScene: lança flecha parabólica
+    BattleScene -> BattleScene: aguarda o impacto (cancela se alvo morrer)
+    BattleScene -> Target: take_damage(dano, atacante)
+else Duelist ou Mage
+    opt Mage
+        BattleScene -> BattleScene: dispara impacto visual elétrico
+    end
+    BattleScene -> Target: take_damage(dano, atacante)
+end
+Target -> Health: aplica dano efetivo
 Health -> Health: reduz HP
 alt dano efetivo maior que zero
     Health -> EventBus: notificar("dano_recebido", DamageEvent)
@@ -49,9 +63,12 @@ Health -> Health: recupera HP até o máximo
 
 Jogador -> BattleScene: clica em inimigo atingido
 BattleScene -> BattleScene: valida janela e recarga de Critical
-BattleScene -> Target: take_damage(bônus)
-Target -> Health: take_damage(bônus)
+BattleScene -> Target: take_damage(bônus, sem atacante)
+Target -> Health: aplica bônus de dano
 Health -> Health: reduz HP
+opt Hunter com flecha configurada
+    BattleScene -> BattleScene: exibe flecha visual atravessando o alvo
+end
 
 note over Health,EventBus
   HealthComponent altera a vida e publica os resultados.
@@ -61,6 +78,7 @@ end note
 note over BattleScene,Target
   O dano bônus do Critical também passa por take_damage,
   mas sem atacante; portanto, não abre outra janela Critical.
+  A flecha visual de Critical não causa dano adicional.
 end note
 
 note over BattleScene,StageManager

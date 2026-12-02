@@ -1,5 +1,8 @@
 # Entidades do Jogo
 
+O PDF de apresentação é um material visual de apoio; este documento e o README
+descrevem o estado atual do jogo.
+
 ## Estrutura
 
 Cada combatente é uma `Entity`, um contêiner composto por componentes de posição,
@@ -25,9 +28,16 @@ entre as salas.
 Os três aliados usam os clips `idle`, `move`, `attack`, `hurt` e `dead` definidos
 em JSONs próprios, com dimensões e âncoras específicas. A FSM compartilhada aplica
 os tempos de cada quadro, interrupções e eventos do ataque; os sprites são
-renderizados a 2× e mantêm os pés ancorados ao virar. O Hunter ainda não tem o
-projétil visual e o Mago não tem efeito de magia; ambos aplicam o efeito de combate
-diretamente no evento configurado.
+renderizados a 2× e mantêm os pés ancorados ao virar. Movimento usa quadros de
+140 ms, idle de 380 ms e dano de 350 ms. A morte permanece visível por 1200 ms e
+desaparece em um fade de 600 ms. Os ataques duram 580 ms (Duelist e Mage) ou
+620 ms (Hunter); isso não altera as recargas configuradas.
+
+O Hunter dispara uma flecha em arco no evento `disparo`; ela acompanha a posição
+do alvo durante o voo e causa dano ao atingi-lo. O impacto gera a oportunidade de
+Critical. Ao ativá-lo, o bônus é aplicado imediatamente e uma flecha visual
+atravessa o alvo. O Mage lança um orbe no início do ataque e sincroniza o impacto
+elétrico e o dano ao evento do clip.
 
 O Mage causa 12 de dano ao alvo principal e 6 aos outros inimigos vivos cujos
 centros estejam a até 135 px do centro do alvo principal. Aliados e inimigos fora
@@ -56,10 +66,13 @@ Bruxo ainda não tem mecânicas exclusivas de chefe.
 
 ## Ciclo e interação
 
-Durante a batalha, cada combatente procura o adversário vivo mais próximo. Fora do
-alcance, move-se em sua direção; ao alcançá-lo, para e prepara o ataque enquanto a
-recarga avança. Quando está pronto, a `BattleScene` aplica o dano. A unidade pode
-passar pelos estados **andando**, **preparando**, **atacando** e **morto**.
+Durante a batalha, os aliados selecionam o adversário vivo mais próximo. Os
+inimigos podem selecionar o mais próximo, o mais distante ou o aliado com menor
+proporção de vida. Fora do alcance, a unidade se move em direção ao alvo; ao
+alcançá-lo, para e prepara o ataque enquanto a recarga avança. Quando está pronta,
+a `BattleScene` resolve o ataque no evento definido pelo clip ou, para a flecha,
+no impacto do projétil. A unidade pode passar pelos estados **andando**,
+**preparando**, **atacando** e **morto**.
 
 Após um inimigo atingir um aliado, o jogador tem 1 segundo para clicar no aliado
 ferido e recuperar 50% do dano recente recebido. O Rally não ultrapassa a vida
@@ -86,7 +99,7 @@ e alcance.
 
 ## Referências
 
-- [Apresentação das entidades](./Auto_Magic_Entidades_Slides.pdf)
+- [Apresentação das entidades](./Apresentacao_Entidades_Auto_Magic.pdf)
 - [Componentes](../componentes/Componentes.md)
 - [`src/characters.py`](../../src/characters.py): catálogo de perfis e fábrica de aliados.
 - [`src/entity.py`](../../src/entity.py): entidade, componentes e estados.

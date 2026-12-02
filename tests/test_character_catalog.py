@@ -13,8 +13,9 @@ from src.entity import (
     TargetingComponent,
     TransformComponent,
 )
+from src.effects import MagicOrbEffect
 from src.events import gerenciador_eventos
-from src.scenes.battle_scene import BattleScene
+from src.scenes.battle_scene import BattleScene, CriticalOpportunity
 from src.stage_manager import StageState
 
 
@@ -33,6 +34,8 @@ def make_test_scene():
     scene.critical_opportunities = []
     scene.critical_cooldown_timer = 0.0
     scene.floating_texts = []
+    scene.magic_effects = []
+    scene.projectiles = []
     return scene
 
 
@@ -42,6 +45,11 @@ class CharacterCatalogTests(unittest.TestCase):
             "duelist": (240, 18, 1.5, 120, 45),
             "hunter": (120, 9, 1.0, 110, 300),
             "mage": (80, 12, 2.0, 90, 350),
+        }
+        attack_durations = {
+            "duelist": 0.58,
+            "hunter": 0.62,
+            "mage": 0.58,
         }
 
         for identifier, stats in expected.items():
@@ -64,6 +72,10 @@ class CharacterCatalogTests(unittest.TestCase):
                     {"move", "attack", "idle", "hurt", "dead"},
                 )
                 self.assertEqual(animation_state.display_scale, 2.0)
+                self.assertAlmostEqual(
+                    animation_state.animation_data.clips["attack"].duration,
+                    attack_durations[identifier],
+                )
                 self.assertGreaterEqual(
                     combat.cooldown,
                     animation_state.animation_data.clips["attack"].duration,
@@ -89,7 +101,7 @@ class CharacterCatalogTests(unittest.TestCase):
 
 
 class CharacterAttackTests(unittest.TestCase):
-    def test_battle_applies_character_damage_at_attack_event(self):
+    def test_battle_resolves_attacks_at_the_visual_hit(self):
         for identifier, expected_damage in (
             ("duelist", 18),
             ("hunter", 9),
@@ -97,7 +109,10 @@ class CharacterAttackTests(unittest.TestCase):
         ):
             with self.subTest(identifier=identifier):
                 attacker = create_character(identifier, x=100, y=100)
-                primary = make_enemy("Primary", x=245)
+                primary = make_enemy(
+                    "Primary",
+                    x=500 if identifier == "hunter" else 245,
+                )
                 attacker.set_opponent_team([primary])
                 attacker.get_component(TargetingComponent).state = "PREPARANDO"
                 combat = attacker.get_component(CombatComponent)
@@ -114,16 +129,53 @@ class CharacterAttackTests(unittest.TestCase):
                 scene.critical_opportunities = []
                 scene.critical_cooldown_timer = 0.0
                 scene.floating_texts = []
+                scene.magic_effects = []
+                scene.projectiles = []
                 scene.is_paused = False
 
-                scene.update(0.0)
-                self.assertEqual(primary.current_hp, 100)
+                gerenciador_eventos.inscrever("dano_recebido", scene)
+                try:
+                    scene.update(0.0)
+                    self.assertEqual(primary.current_hp, 100)
+                    self.assertEqual(
+                        len(scene.magic_effects),
+                        1 if identifier == "mage" else 0,
+                    )
 
-                scene.update(0.149)
-                self.assertEqual(primary.current_hp, 100)
+                    scene.update(0.199)
+                    self.assertEqual(primary.current_hp, 100)
 
-                scene.update(0.002)
-                self.assertEqual(primary.current_hp, 100 - expected_damage)
+                    scene.update(0.002)
+                    if identifier == "hunter":
+                        self.assertEqual(primary.current_hp, 100)
+                        self.assertEqual(scene.critical_opportunities, [])
+                        self.assertEqual(len(scene.projectiles), 1)
+                        projectile = scene.projectiles[0]
+                        self.assertGreater(
+                            projectile.start[0],
+                            attacker.rect.centerx,
+                        )
+                        self.assertGreaterEqual(projectile.flight_seconds, 0.12)
+                        self.assertLess(projectile.flight_seconds, 0.35)
+                        scene.update(projectile.flight_seconds)
+                        self.assertEqual(primary.current_hp, 100 - expected_damage)
+                        self.assertIsNotNone(projectile.impact_elapsed)
+                        self.assertEqual(len(scene.critical_opportunities), 1)
+                    else:
+                        self.assertEqual(primary.current_hp, 100 - expected_damage)
+
+                    self.assertEqual(
+                        len(scene.magic_effects),
+                        1 if identifier == "mage" else 0,
+                    )
+                    if identifier == "mage":
+                        self.assertIsInstance(
+                            scene.magic_effects[0],
+                            MagicOrbEffect,
+                        )
+                        self.assertFalse(scene.magic_effects[0].awaiting_impact)
+                finally:
+                    gerenciador_eventos.desinscrever("dano_recebido", scene)
 
     def test_duelist_attack_damages_only_its_primary_target(self):
         scene = make_test_scene()
@@ -136,6 +188,37 @@ class CharacterAttackTests(unittest.TestCase):
 
         self.assertEqual(primary.current_hp, 82)
         self.assertEqual(other.current_hp, 100)
+
+    def test_magic_orb_is_cancelled_when_attack_is_interrupted(self):
+        mage = create_character("mage", x=100, y=100)
+        primary = make_enemy("Primary", x=245)
+        mage.set_opponent_team([primary])
+        mage.get_component(TargetingComponent).state = "PREPARANDO"
+        combat = mage.get_component(CombatComponent)
+        combat.cooldown_timer = combat.cooldown
+
+        scene = BattleScene.__new__(BattleScene)
+        scene.stage_manager = SimpleNamespace(
+            state=StageState.COMBATE,
+            update=lambda dt: None,
+        )
+        scene.time_aliados = [mage]
+        scene.time_inimigos = [primary]
+        scene.rally_opportunities = []
+        scene.critical_opportunities = []
+        scene.critical_cooldown_timer = 0.0
+        scene.floating_texts = []
+        scene.magic_effects = []
+        scene.projectiles = []
+        scene.is_paused = False
+
+        scene.update(0.0)
+        effect = scene.magic_effects[0]
+        mage.take_damage(5, attacker=primary)
+        scene.update(0.01)
+
+        self.assertTrue(effect.cancelled)
+        self.assertEqual(primary.current_hp, primary.max_hp)
 
     def test_mage_area_hits_nearby_enemies_without_splash_criticals(self):
         scene = make_test_scene()
@@ -160,6 +243,7 @@ class CharacterAttackTests(unittest.TestCase):
         self.assertEqual(primary.current_hp, 88)
         self.assertEqual(nearby.current_hp, 94)
         self.assertEqual(outside_radius.current_hp, 100)
+        self.assertEqual(scene.magic_effects, [])
         self.assertEqual(ally.current_hp, 100)
         self.assertEqual(len(scene.critical_opportunities), 1)
         self.assertIs(scene.critical_opportunities[0].enemy, primary)
@@ -169,7 +253,7 @@ class CharacterAttackTests(unittest.TestCase):
         scene._try_critical(primary)
         self.assertEqual(primary.current_hp, 85)
 
-    def test_hunter_attack_damages_only_its_primary_target(self):
+    def test_hunter_damage_resolver_hits_only_its_primary_target(self):
         scene = make_test_scene()
         hunter = create_character("hunter", x=0, y=100)
         primary = make_enemy("Primary", x=250)
@@ -180,6 +264,20 @@ class CharacterAttackTests(unittest.TestCase):
 
         self.assertEqual(primary.current_hp, 91)
         self.assertEqual(other.current_hp, 100)
+
+    def test_hunter_critical_adds_a_piercing_arrow_effect(self):
+        scene = make_test_scene()
+        hunter = create_character("hunter", x=0, y=100)
+        enemy = make_enemy("Primary", x=250)
+        scene.critical_opportunities.append(
+            CriticalOpportunity(hunter, enemy, 9, 1.0)
+        )
+
+        scene._try_critical(enemy)
+
+        self.assertEqual(enemy.current_hp, 98)
+        self.assertEqual(len(scene.projectiles), 1)
+        self.assertTrue(scene.projectiles[0].piercing)
 
 
 if __name__ == "__main__":

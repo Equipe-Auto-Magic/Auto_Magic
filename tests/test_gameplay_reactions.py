@@ -38,6 +38,8 @@ def make_scene():
     scene.critical_opportunities = []
     scene.critical_cooldown_timer = 0.0
     scene.floating_texts = []
+    scene.magic_effects = []
+    scene.projectiles = []
     return scene
 
 

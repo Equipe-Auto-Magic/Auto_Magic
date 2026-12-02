@@ -52,8 +52,8 @@
  "recarga": "contada desde o inicio do ataque; independente da duracao do clip; nunca menor que duracao_total_ms",
  "corpo_apos_morte": {
   "politica": "fade",
-  "manter_ms": 1000,
-  "fade_ms": 500
+  "manter_ms": 1200,
+  "fade_ms": 600
  },
  "flip": "time da esquerda sem flip; time da direita com flip horizontal"
 }
