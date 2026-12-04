@@ -95,7 +95,7 @@ class TargetingComponent
 class AnimationStateComponent {
     +state
     +start_attack(target)
-    +on_damage()
+    +on_death()
     +drain_events()
 }
 enum EntityState

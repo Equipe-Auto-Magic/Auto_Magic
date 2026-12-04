@@ -1,0 +1,54 @@
+@startuml AutoMagicBattleUpdate
+title 09 - Update da batalha
+
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F4F6FA
+  BorderColor #344563
+  ArrowColor #344563
+  FontColor #172B4D
+  DiamondBackgroundColor #FFF4CC
+  DiamondBorderColor #A67C00
+}
+
+start
+
+:BattleScene.update(dt);
+
+if (jogo pausado?) then (sim)
+  :retorna sem avançar a simulação;
+  stop
+else (não)
+  :atualiza textos e efeitos visuais;
+  :avança progressão da sala;
+endif
+
+if (retorno ao menu?) then (sim)
+  :troca para MenuScene;
+  stop
+else (não)
+  :atualiza janelas de reação;
+endif
+
+if (transição ou resultado?) then (sim)
+  :cancela projéteis e efeitos pendentes;
+  :atualiza apenas animações e sprites;
+  stop
+else (não)
+  :atualiza projéteis;
+  :atualiza todas as entidades\n(movimento, alvo, combate e animação);
+endif
+
+:consome eventos das animações;
+:resolve ataques ou lança projéteis;
+
+if (batalha ainda em combate?) then (não)
+  :descarta eventos de ataque pendentes;
+  stop
+else (sim)
+  :inicia ataques com cooldown pronto;
+  :inicia efeitos visuais associados;
+endif
+
+stop
+@enduml

@@ -25,12 +25,14 @@ entre as salas.
 | **Hunter** | Atacante rápido à distância, com ataque de alvo único. | 120 HP, 9 de dano, velocidade 110 px/s, alcance 300 px e recarga de 1 s. |
 | **Mage** | Conjurador de dano em área; busca o alvo principal dentro do alcance e usa o sprite correspondente. | 80 HP, 12 de dano, velocidade 90 px/s, alcance 350 px e recarga de 2 s. |
 
-Os três aliados usam os clips `idle`, `move`, `attack`, `hurt` e `dead` definidos
+Os três aliados usam os clips `idle`, `move`, `attack` e `dead` definidos
 em JSONs próprios, com dimensões e âncoras específicas. A FSM compartilhada aplica
 os tempos de cada quadro, interrupções e eventos do ataque; os sprites são
 renderizados a 2× e mantêm os pés ancorados ao virar. Movimento usa quadros de
-140 ms, idle de 380 ms e dano de 350 ms. A morte permanece visível por 1200 ms e
-desaparece em um fade de 600 ms. Os ataques duram 580 ms (Duelist e Mage) ou
+140 ms e idle de 380 ms. Ao receber dano, o sprite recebe um tint vermelho
+temporário sem trocar o clip, inclusive durante um ataque. A morte permanece
+visível por 1200 ms e desaparece em um fade de 600 ms. Os ataques duram
+580 ms (Duelist e Mage) ou
 620 ms (Hunter); isso não altera as recargas configuradas.
 
 O Hunter dispara uma flecha em arco no evento `disparo`; ela acompanha a posição

@@ -141,7 +141,7 @@ funcionalidades já entregues. Consulte a seção 4 para o estado atual do MVP.
 * **Escopo Inicial:** O jogador escolhe dois personagens entre **Duelist**, **Hunter** e **Mage**. A equipe fica fixa durante a campanha e mantém a vida entre salas; cada sala contém três inimigos ao longo de 2 fases.
 * **Alvos dos Inimigos:** Preferência configurável por linha de frente, retaguarda ou aliado com menor proporção de vida.
 * **Interface e animação:** Fundos de cenário, seleção de equipe, indicadores de combate, pausa e sobreposições de resultado em funcionamento. Os três aliados usam animações orientadas por dados e uma FSM visual compartilhada. Mage tem orbe e impacto elétrico visuais; Hunter tem flecha parabólica, dano no impacto e Critical visual penetrante. Inimigos ainda usam formas geométricas.
-* **Tempos visuais:** Ataques de 580 ms para Duelist e Mage e 620 ms para Hunter; quadros de movimento de 140 ms, idle de 380 ms e dano de 350 ms; morte com permanência de 1200 ms e fade de 600 ms. Os cooldowns e as janelas de reação não foram alterados.
+* **Tempos visuais:** Ataques de 580 ms para Duelist e Mage e 620 ms para Hunter; quadros de movimento de 140 ms e idle de 380 ms; morte com permanência de 1200 ms e fade de 600 ms. Dano recebido aplica tint vermelho sem interromper o clip ativo. Os cooldowns e as janelas de reação não foram alterados.
 
 ### ⏳ Pendente para a Versão Final (Backlog):
 

@@ -72,14 +72,14 @@ def load_animation_rules(path: Path) -> AnimationRules:
         raise ValueError("A definição compartilhada de animações deve usar versão 2.")
 
     priority = data.get("escolha_do_proximo_clip_prioridade")
-    expected_states = ("dead", "hurt", "attack", "move", "idle")
+    expected_states = ("dead", "attack", "move", "idle")
     if (
         not isinstance(priority, list)
         or len(priority) != len(expected_states)
         or any(not isinstance(state, str) for state in priority)
         or set(priority) != set(expected_states)
     ):
-        raise ValueError("A prioridade dos clips deve listar os cinco estados.")
+        raise ValueError("A prioridade dos clips deve listar os quatro estados.")
 
     interruptions = data.get("interrupcoes")
     if not isinstance(interruptions, dict):
@@ -155,9 +155,9 @@ def load_animation_data(
         raise ValueError("'direcao_sprite' deve indicar a orientação original do sprite.")
 
     raw_animations = data.get("animacoes")
-    required_clips = {"move", "attack", "idle", "hurt", "dead"}
+    required_clips = {"move", "attack", "idle", "dead"}
     if not isinstance(raw_animations, dict) or set(raw_animations) != required_clips:
-        raise ValueError("Cada personagem deve definir move, attack, idle, hurt e dead.")
+        raise ValueError("Cada personagem deve definir move, attack, idle e dead.")
 
     clips: dict[str, AnimationClip] = {}
     for name, raw_clip in raw_animations.items():

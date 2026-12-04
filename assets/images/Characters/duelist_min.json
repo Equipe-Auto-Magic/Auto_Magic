@@ -81,18 +81,6 @@
    ],
    "duracao_total_ms": 760
   },
-  "hurt": {
-   "loop": false,
-   "frames": [
-    {
-     "col": 0,
-     "row": 3,
-     "origem_id": 10,
-     "duracao_ms": 350
-    }
-   ],
-   "duracao_total_ms": 350
-  },
   "dead": {
    "loop": false,
    "frames": [

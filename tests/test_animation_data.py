@@ -91,7 +91,7 @@ class AnimationDataTests(unittest.TestCase):
 
         self.assertEqual(
             rules.priority,
-            ("dead", "hurt", "attack", "move", "idle"),
+            ("dead", "attack", "move", "idle"),
         )
         self.assertEqual(rules.corpse_hold_seconds, 1.2)
         self.assertEqual(rules.corpse_fade_seconds, 0.6)
@@ -100,7 +100,7 @@ class AnimationDataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=config.PROJECT_ROOT) as temp_dir:
             path = Path(temp_dir) / "invalid-rules.json"
             data = json.loads(config.ANIMATION_RULES_PATH.read_text("utf-8"))
-            data["escolha_do_proximo_clip_prioridade"][0] = "hurt"
+            data["escolha_do_proximo_clip_prioridade"][0] = "attack"
             path.write_text(json.dumps(data), encoding="utf-8")
 
             with self.assertRaisesRegex(ValueError, "prioridade dos clips"):

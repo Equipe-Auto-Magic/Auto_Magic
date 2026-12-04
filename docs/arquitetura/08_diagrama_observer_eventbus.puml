@@ -1,0 +1,79 @@
+@startuml AutoMagicObserverEventBus
+title 08 - Observer e EventBus
+
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #344563
+  LifeLineBorderColor #7A869A
+  ParticipantBorderColor #344563
+  ParticipantBackgroundColor #F4F6FA
+  ActorBorderColor #344563
+  ActorBackgroundColor #FFF4CC
+  GroupBorderColor #7A869A
+  GroupBackgroundColor #F4F6FA
+}
+
+participant "HealthComponent\n(emissor)" as Health
+participant "EventBus da campanha\n(sujeito)" as Bus
+participant "BattleScene\nobservadora de dano" as Battle
+participant "StageManager\nobservador de morte" as Stage
+participant "BuffDeFuria\nobservador de morte" as Fury
+
+== Aplicação de dano ==
+
+[-> Health: take_damage(amount)
+Health -> Health: reduz o HP
+
+alt dano efetivo
+  Health -> Bus: notificar("dano_recebido", dados)
+  Bus -> Battle: ao_notificar("dano_recebido", dados)
+
+  alt aliado ferido por inimigo
+    Battle -> Battle: abre janela de Rally
+  else inimigo atingido por aliado
+    Battle -> Battle: abre janela de Critical
+  end
+else dano zero
+  Health --> Health: nenhuma publicação
+end
+
+== Publicação de morte ==
+
+alt HP chegou a zero
+  Health -> Health: marca entidade como morta
+  Health -> Bus: notificar("entidade_morta", alvo)
+
+  Bus -> Stage: ao_notificar("entidade_morta", alvo)
+  Stage -> Stage: verifica vitória ou derrota
+
+  Bus -> Fury: ao_notificar("entidade_morta", alvo)
+  alt aliado derrotado com sobreviventes
+    Fury -> Fury: calcula nova pilha de Fúria
+    Fury -> Bus: notificar("furia_aplicada", resultado)
+    Bus -> Battle: ao_notificar("furia_aplicada", resultado)
+    Battle -> Battle: cria texto flutuante
+  else inimigo derrotado ou sem sobreviventes
+    Fury --> Fury: nenhuma alteração
+  end
+end
+
+note over Health,Bus
+  O HealthComponent altera o estado e publica
+  o fato ocorrido. Ele não decide Rally,
+  Critical, progressão ou Fúria.
+end note
+
+note over Battle,Fury
+  BattleScene, StageManager e BuffDeFuria
+  são observadores inscritos por evento.
+  Cada campanha usa seu próprio EventBus;
+  a cena remove as inscrições no cleanup.
+end note
+
+legend bottom
+  EventBus e observadores: src/events.py
+  Publicação de dano/morte: src/entity.py
+  Reações: src/scenes/battle_scene.py
+  Progressão: src/stage_manager.py
+endlegend
+@enduml

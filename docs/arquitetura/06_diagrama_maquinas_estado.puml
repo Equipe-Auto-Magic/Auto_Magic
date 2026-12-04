@@ -1,0 +1,38 @@
+@startuml AutoMagicStateMachines
+title 06 - Máquinas de estado
+
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F4F6FA
+  BorderColor #344563
+  ArrowColor #344563
+  FontColor #172B4D
+}
+
+state "FSM de combate\nEntityState" as UnitFSM {
+  [*] --> ANDANDO
+  ANDANDO --> PREPARANDO : alvo vivo\nno alcance
+  ANDANDO --> MORTO : HP <= 0
+  PREPARANDO --> ANDANDO : alvo\nfora do alcance
+  PREPARANDO --> ATACANDO : cooldown pronto
+  PREPARANDO --> MORTO : HP <= 0
+  ATACANDO --> PREPARANDO : clip termina
+  ATACANDO --> MORTO : HP <= 0
+  MORTO --> [*]
+}
+
+--
+
+state "FSM da campanha\nStageState" as CampaignFSM {
+  [*] --> COMBATE
+  COMBATE --> TRANSICAO : sala vencida\nhá próxima sala
+  COMBATE --> FASE_CONCLUIDA : fase vencida\nhá próxima fase
+  COMBATE --> JOGO_CONCLUIDO : última sala vencida
+  COMBATE --> DERROTA : equipe derrotada
+  TRANSICAO --> COMBATE : timer termina
+  FASE_CONCLUIDA --> COMBATE : próxima fase inicia
+  JOGO_CONCLUIDO --> [*] : retorno ao menu\napós 3 s
+  DERROTA --> [*] : retorno ao menu\napós 3 s
+}
+
+@enduml

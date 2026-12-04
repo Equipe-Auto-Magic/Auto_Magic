@@ -1,0 +1,45 @@
+@startuml AutoMagicGameLoop
+title 02 - Game Loop
+
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F4F6FA
+  BorderColor #344563
+  ArrowColor #344563
+  FontColor #172B4D
+  DiamondBackgroundColor #FFF4CC
+  DiamondBorderColor #A67C00
+}
+
+start
+
+while (jogo em execução?) is (sim)
+  :mede o tempo decorrido\n(clock.tick);
+  :acumula tempo para simulação;
+  :despacha eventos para a cena ativa;
+
+  if (evento de encerramento?) then (sim)
+    :is_running = false;
+  else (não)
+    :update() da cena\n0..5 passos fixos;
+    :desenha e apresenta\num quadro;
+  endif
+endwhile (não)
+
+:cleanup da cena ativa;
+:libera janela e encerra Pygame;
+stop
+
+note left
+  Loop limitado a 60 FPS.
+  Passo fixo: 1/60 s
+  Até 5 updates por quadro;
+  atraso excedente é descartado.
+  Input, update e render são fases separadas.
+end note
+
+legend bottom
+  Loop: src/game.py
+  Contrato de cena: src/scenes/base_scene.py
+endlegend
+@enduml

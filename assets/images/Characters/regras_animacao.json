@@ -5,12 +5,10 @@
   "idle": true,
   "move": true,
   "attack": false,
-  "hurt": false,
   "dead": false
  },
  "escolha_do_proximo_clip_prioridade": [
   "dead",
-  "hurt",
   "attack",
   "move",
   "idle"
@@ -23,29 +21,21 @@
  "interrupcoes": {
   "idle": [
    "mover",
-   "dano",
    "ataque",
    "morte"
   ],
   "move": [
    "parar",
-   "dano",
    "ataque",
    "morte"
   ],
   "attack": {
-   "morte": true,
-   "dano": "somente antes do quadro de evento (antecipacao); depois do evento o ataque termina"
-  },
-  "hurt": {
-   "morte": true,
-   "novo_dano": "aplica o dano mas nao reinicia o clip"
+   "morte": true
   },
   "dead": []
  },
  "ao_terminar": {
   "attack": "move ou idle, conforme o alvo esteja fora ou dentro do alcance",
-  "hurt": "volta ao estado anterior se ainda valido; senao idle",
   "dead": "permanece"
  },
  "dano_no_ataque": "aplicado no quadro de evento (corpo a corpo: impacto; hunter: disparo, com dano quando o projetil acerta)",

@@ -1,0 +1,63 @@
+@startuml AutoMagicInputFlow
+title 03 - Entrada e despacho de eventos
+
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #344563
+  LifeLineBorderColor #7A869A
+  ParticipantBorderColor #344563
+  ParticipantBackgroundColor #F4F6FA
+  ActorBorderColor #344563
+  ActorBackgroundColor #FFF4CC
+  GroupBorderColor #7A869A
+  GroupBackgroundColor #F4F6FA
+}
+
+actor Jogador
+participant "Fila de eventos\nPygame" as Queue
+participant Game
+participant "Cena ativa" as Scene
+
+Jogador -> Queue: teclado ou mouse
+Game -> Queue: pygame.event.get()
+Queue --> Game: lote de eventos
+Game -> Game: guarda a cena ativa\nno início do lote
+
+loop para cada evento do lote
+  alt evento QUIT
+    Game -> Game: is_running = false\ne interrompe o lote
+  else evento comum
+    alt a cena atual é a cena inicial do lote
+      Game -> Scene: handle_event(event)
+
+      opt o evento troca a cena
+        Scene -> Game: change_scene(nova_cena)
+        Game -> Scene: cleanup() da cena anterior
+        note over Game,Scene
+          Eventos restantes do lote não
+          são enviados à cena nova.
+        end note
+      end
+    else a cena já mudou
+      Game -> Game: ignora o evento
+    end
+  end
+end
+
+note right of Scene
+  Menu: Jogar / Sair
+  Seleção: escolher equipe e confirmar
+  Batalha: Esc pausa; clique tenta Rally/Critical
+end note
+
+note over Game,Scene
+  QUIT é tratado pelo Game.
+  Os demais eventos seguem para a cena ativa.
+  Input não é processado dentro de update().
+end note
+
+legend bottom
+  Despacho: src/game.py
+  Tratamento: handle_event() de cada cena
+endlegend
+@enduml

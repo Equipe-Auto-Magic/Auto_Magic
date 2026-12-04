@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from src.characters import CHARACTER_PROFILES, create_character
 from src.entity import (
+    AnimationState,
     AnimationStateComponent,
     AreaAttackComponent,
     CombatComponent,
@@ -71,7 +72,7 @@ class CharacterCatalogTests(unittest.TestCase):
                 self.assertIsNotNone(animation_state)
                 self.assertEqual(
                     set(sprite.animations),
-                    {"move", "attack", "idle", "hurt", "dead"},
+                    {"move", "attack", "idle", "dead"},
                 )
                 self.assertEqual(animation_state.display_scale, 2.0)
                 self.assertAlmostEqual(
@@ -199,7 +200,7 @@ class CharacterAttackTests(unittest.TestCase):
         self.assertEqual(primary.current_hp, 82)
         self.assertEqual(other.current_hp, 100)
 
-    def test_magic_orb_is_cancelled_when_attack_is_interrupted(self):
+    def test_magic_orb_continues_when_mage_receives_damage(self):
         event_bus = EventBus()
         mage = create_character("mage", x=100, y=100, event_bus=event_bus)
         primary = make_enemy("Primary", x=245, event_bus=event_bus)
@@ -229,7 +230,11 @@ class CharacterAttackTests(unittest.TestCase):
         mage.take_damage(5, attacker=primary)
         scene.update(0.01)
 
-        self.assertTrue(effect.cancelled)
+        self.assertFalse(effect.cancelled)
+        self.assertEqual(
+            mage.get_component(AnimationStateComponent).state,
+            AnimationState.ATTACK,
+        )
         self.assertEqual(primary.current_hp, primary.max_hp)
 
     def test_mage_area_hits_nearby_enemies_without_splash_criticals(self):

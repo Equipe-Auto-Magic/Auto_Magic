@@ -249,6 +249,10 @@ class Entity:
             if health
             else 0
         )
+        if damage_taken > 0 and not self.is_alive():
+            animation_state = self.get_component(AnimationStateComponent)
+            if animation_state:
+                animation_state.on_death()
         sprite = self.get_component(SpriteComponent)
         if sprite and damage_taken > 0:
             sprite.trigger_damage_flash()
@@ -304,7 +308,7 @@ class Entity:
 
 class TransformComponent(Component):
     """
-    Guarda apenas x e y (posição no mundo) e retângulo de colisão/bounds.
+    Guarda a posição e os limites retangulares usados para distância e hit tests.
     """
     def __init__(self, x: float, y: float, width: int = 100, height: int = 140):
         super().__init__()
@@ -626,7 +630,6 @@ class AnimationState(str, Enum):
     IDLE = "idle"
     MOVE = "move"
     ATTACK = "attack"
-    HURT = "hurt"
     DEAD = "dead"
 
 
@@ -711,7 +714,7 @@ class AnimationStateComponent(Component):
         return max(0, int(255 * (1.0 - fade_progress)))
 
     def start_attack(self, target: Entity) -> bool:
-        if self.state in (AnimationState.ATTACK, AnimationState.HURT, AnimationState.DEAD):
+        if self.state in (AnimationState.ATTACK, AnimationState.DEAD):
             return False
         self.attack_target = target
         self.attack_event_fired = False
@@ -723,23 +726,9 @@ class AnimationStateComponent(Component):
         self._emit_current_frame_event()
         return True
 
-    def on_damage(self) -> None:
-        if not self.entity:
-            return
-        if not self.entity.is_alive():
+    def on_death(self) -> None:
+        if self.state != AnimationState.DEAD:
             self._enter(AnimationState.DEAD)
-            return
-        if self.state in (AnimationState.HURT, AnimationState.DEAD):
-            return
-        if self.state == AnimationState.ATTACK:
-            attack_rules = self.rules.interruptions.get("attack", {})
-            if not attack_rules.get("dano") or self.attack_event_fired:
-                return
-            self.attack_target = None
-            targeting = self.entity.get_component(TargetingComponent)
-            if targeting and targeting.state == EntityState.ATACANDO:
-                targeting.state = EntityState.PREPARANDO
-        self._enter(AnimationState.HURT)
 
     def drain_events(self) -> list[AnimationEvent]:
         events = self.pending_events
@@ -1006,8 +995,6 @@ class SpriteComponent(Component):
             state = AnimationState(animation_name)
             if state == AnimationState.ATTACK and self.entity and self.entity.target:
                 self.animation_state_component.start_attack(self.entity.target)
-            elif state == AnimationState.HURT:
-                self.animation_state_component.on_damage()
             elif state == AnimationState.DEAD:
                 self.animation_state_component._enter(state)
             else:
@@ -1043,8 +1030,6 @@ class SpriteComponent(Component):
             loop = False
         elif self.attack_feedback_timer > 0 or self.entity.state == EntityState.ATACANDO:
             animation_name, loop = "attack", False
-        elif self.flash_timer > 0:
-            animation_name, loop = "hurt", False
         elif self.entity.state == EntityState.ANDANDO:
             animation_name = "move" if "move" in self.animations else "walk"
             loop = True
@@ -1052,7 +1037,7 @@ class SpriteComponent(Component):
             animation_name, loop = "idle", True
 
         if (
-            self._animation_name in ("attack", "hurt", "death", "dead")
+            self._animation_name in ("attack", "death", "dead")
             and not self._animation_finished
             and animation_name != "dead"
         ):
@@ -1100,6 +1085,7 @@ class SpriteComponent(Component):
             self._should_flip_horizontally(),
             False,
         )
+        self._apply_damage_tint(scaled_frame)
         scaled_frame.set_alpha(self.current_alpha)
         frame_x, frame_y = self._character_draw_position(
             frame,
@@ -1108,6 +1094,19 @@ class SpriteComponent(Component):
             display_size,
         )
         surface.blit(scaled_frame, (frame_x, frame_y))
+
+    def _damage_tint_strength(self) -> float:
+        return min(1.0, max(0.0, self.flash_timer / 0.2))
+
+    def _apply_damage_tint(self, sprite: pygame.Surface) -> None:
+        strength = self._damage_tint_strength()
+        if strength <= 0:
+            return
+        green_blue = round(255 - 190 * strength)
+        sprite.fill(
+            (255, green_blue, green_blue, 255),
+            special_flags=pygame.BLEND_RGBA_MULT,
+        )
 
     def _character_draw_position(
         self,
@@ -1186,12 +1185,8 @@ class SpriteComponent(Component):
         return faces_right != self.sprite_faces_right
 
     def trigger_damage_flash(self, duration: float = 0.2) -> None:
-        """Flash branco ao receber dano."""
-        self.flash_timer = duration
-        if self.animation_state_component:
-            self.animation_state_component.on_damage()
-        elif self.entity and self.entity.is_alive():
-            self.set_animation("hurt", loop=False, restart=True)
+        """Inicia um tint avermelhado temporário sem alterar a animação."""
+        self.flash_timer = max(self.flash_timer, duration)
 
     def trigger_attack_feedback(self, duration: float = 0.1) -> None:
         """Ativa o feedback visual do momento do ataque."""
@@ -1303,11 +1298,14 @@ class SpriteComponent(Component):
             shadow_rect = pygame.Rect(5, 10, self.width, self.height)
             pygame.draw.rect(sprite_surf, self.shadow_color, shadow_rect, border_radius=12)
 
-            # Cor do corpo baseada no estado visual atual (ou flash de dano)
-            if self.flash_timer > 0:
-                main_color = (255, 255, 255)
-            else:
-                main_color = self.current_render_color
+            strength = self._damage_tint_strength()
+            main_color = tuple(
+                round(base * (1.0 - strength) + tint * strength)
+                for base, tint in zip(
+                    self.current_render_color,
+                    (255, 45, 45),
+                )
+            )
 
             char_rect = pygame.Rect(0, 0, self.width, self.height)
             pygame.draw.rect(sprite_surf, main_color, char_rect, border_radius=12)

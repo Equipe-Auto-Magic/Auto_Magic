@@ -1,0 +1,32 @@
+@startuml AutoMagicObserverEventBusSimple
+title 08 - Observer e EventBus (visão didática)
+
+skinparam shadowing false
+skinparam rectangle {
+  BackgroundColor #F4F6FA
+  BorderColor #344563
+  FontColor #172B4D
+}
+left to right direction
+
+rectangle "MUDANÇA NO JOGO\n\nHealthComponent\nregistra dano ou morte" as Health
+rectangle "COMUNICAÇÃO\n\nEventBus\n\ncanais da campanha:\ndano_recebido\nentidade_morta\nfuria_aplicada" as Bus
+rectangle "BattleScene\n\nRally / Critical\nfeedback visual" as Battle
+rectangle "StageManager\n\nvitória / derrota\nprogressão" as Stage
+rectangle "BuffDeFuria\n\ncalcula pilhas\ne aumenta dano" as Fury
+
+Health --> Bus : publica fato ocorrido
+
+Bus --> Battle : dano recebido
+Bus --> Stage : entidade morreu
+Bus --> Fury : entidade morreu
+
+Fury --> Bus : publica resultado da Fúria
+Bus --> Battle : resultado da Fúria
+
+note bottom of Bus
+  Emissor e observadores não precisam
+  conhecer as implementações uns dos outros.
+  Cada campanha tem seu próprio barramento.
+end note
+@enduml

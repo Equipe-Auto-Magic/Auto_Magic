@@ -308,14 +308,16 @@ definidos; esgotamento e expiração têm testes.
 - Os JSONs individuais definem grade, recortes, duração por quadro, evento de
   ataque e âncora. `regras_animacao.json` define prioridade, interrupções e fade.
 - `AnimationStateComponent` mantém uma FSM visual por entidade; `SpriteComponent`
-  somente apresenta seu quadro e opacidade, preservando o padrão de componentes.
+  apresenta quadro e opacidade e aplica feedback de dano sem controlar as
+  transições da FSM.
 - `BattleScene` inicia a animação quando o cooldown vence e aplica o dano no evento
   definido pelo clip. O cooldown começa no início do ataque e nunca é inferior à
   duração do clip.
 - Os três aliados usam escala 2× e mantêm os pés ancorados ao espelhar.
-- Os quadros de movimento duram 140 ms, os de idle 380 ms e os de dano 350 ms.
-  O corpo permanece visível por 1200 ms após a morte e então desaparece em um
-  fade de 600 ms.
+- Os quadros de movimento duram 140 ms e os de idle 380 ms. Receber dano não
+  interrompe nem troca o clip ativo: o sprite recebe um tint vermelho temporário
+  aplicado durante o desenho. O corpo permanece visível por 1200 ms após a morte
+  e então desaparece em um fade de 600 ms.
 - O Mage lança um orbe em arco no início do clip e exibe o impacto elétrico
   expansivo no evento da animação; o dano do Mage permanece sincronizado a esse
   evento. O Hunter lança uma flecha parabólica no evento `disparo`, e o dano e a

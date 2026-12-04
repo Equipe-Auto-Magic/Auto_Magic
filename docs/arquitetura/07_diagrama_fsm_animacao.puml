@@ -1,0 +1,61 @@
+@startuml AutoMagicAnimationFSM
+title 07 - FSM visual e animações
+
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F4F6FA
+  BorderColor #344563
+  ArrowColor #344563
+  FontColor #172B4D
+}
+
+[*] --> idle
+
+idle --> move : estado ANDANDO
+move --> idle : estado PREPARANDO\nou sem alvo
+
+idle --> attack : inicia ataque
+move --> attack : inicia ataque
+attack --> idle : alvo dentro do alcance
+attack --> move : alvo fora do alcance
+
+idle --> dead : entidade derrotada
+move --> dead : entidade derrotada
+attack --> dead : entidade derrotada
+
+dead --> [*] : corpo desaparece\napós hold + fade
+
+state "attack" as attack {
+  [*] --> avanca_frames
+  avanca_frames --> emite_evento : chega ao frame de ação
+  emite_evento --> avanca_frames : continua o clip
+  avanca_frames --> [*] : clip termina
+}
+
+note right of idle
+  JSON define quadros e tempos.
+  idle, move e attack podem ser
+  interrompidos pela morte.
+end note
+
+note right of attack
+  O evento do frame aplica o dano
+  ou cria o projétil da ação.
+end note
+
+note right of dead
+  1200 ms visíveis
+  + 600 ms de fade.
+end note
+
+note bottom
+  Dano recebido aplica tint vermelho
+  temporário. Não troca o clip ativo.
+end note
+
+legend bottom
+  FSM: src/entity.py
+  Dados dos clips: src/animation_data.py
+  Metadados: assets/images/Characters/
+endlegend
+@enduml

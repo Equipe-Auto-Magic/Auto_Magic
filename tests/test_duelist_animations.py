@@ -36,8 +36,11 @@ class DuelistAnimationTests(unittest.TestCase):
         self.assertEqual(sprite.animations["idle"][0].get_size(), (77, 58))
         self.assertEqual(len(sprite.animations["move"]), 3)
         self.assertEqual(len(sprite.animations["attack"]), 3)
-        self.assertEqual(len(sprite.animations["hurt"]), 1)
         self.assertEqual(len(sprite.animations["dead"]), 1)
+        self.assertEqual(
+            set(sprite.animations),
+            {"idle", "move", "attack", "dead"},
+        )
         self.assertAlmostEqual(
             animation_state.animation_data.clips["attack"].frames[0].duration,
             0.2,
@@ -81,7 +84,7 @@ class DuelistAnimationTests(unittest.TestCase):
         self.assertEqual(animation_state.state, AnimationState.IDLE)
         self.assertEqual(animation_state.drain_events(), [])
 
-    def test_damage_before_attack_event_interrupts_attack(self):
+    def test_damage_before_attack_event_does_not_interrupt_attack(self):
         entity, _, animation_state = self.make_duelist()
         target = self.make_target()
         entity.target = target
@@ -91,9 +94,15 @@ class DuelistAnimationTests(unittest.TestCase):
 
         entity.take_damage(5, attacker=target)
 
-        self.assertEqual(animation_state.state, AnimationState.HURT)
+        self.assertEqual(animation_state.state, AnimationState.ATTACK)
+        self.assertIs(animation_state.attack_target, target)
         self.assertEqual(animation_state.drain_events(), [])
-        animation_state.update(0.36)
+        animation_state.update(0.051)
+        events = animation_state.drain_events()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].event_type, "impacto")
+        self.assertIs(events[0].target, target)
+        animation_state.update(0.381)
         self.assertEqual(animation_state.state, AnimationState.IDLE)
 
     def test_damage_after_attack_event_does_not_interrupt_attack(self):
@@ -111,17 +120,35 @@ class DuelistAnimationTests(unittest.TestCase):
         animation_state.update(0.38)
         self.assertEqual(animation_state.state, AnimationState.IDLE)
 
-    def test_hurt_does_not_restart_on_repeated_damage(self):
-        entity, _, animation_state = self.make_duelist()
+    def test_repeated_damage_refreshes_tint_without_changing_animation(self):
+        entity, sprite, animation_state = self.make_duelist()
         target = self.make_target()
 
         entity.take_damage(5, attacker=target)
-        animation_state.update(0.1)
+        sprite.update(0.1)
         elapsed = animation_state.frame_elapsed
         entity.take_damage(5, attacker=target)
 
-        self.assertEqual(animation_state.state, AnimationState.HURT)
+        self.assertEqual(animation_state.state, AnimationState.IDLE)
         self.assertEqual(animation_state.frame_elapsed, elapsed)
+        self.assertAlmostEqual(sprite.flash_timer, 0.2)
+
+    def test_damage_tint_is_red_and_preserves_sprite_alpha(self):
+        entity, sprite, _ = self.make_duelist()
+        pixel = pygame.Surface((1, 1), pygame.SRCALPHA)
+        pixel.fill((200, 200, 200, 128))
+        sprite.flash_timer = 0.2
+
+        sprite._apply_damage_tint(pixel)
+
+        self.assertEqual(pixel.get_at((0, 0)), pygame.Color(200, 51, 51, 128))
+        sprite.flash_timer = 0.1
+        faded_pixel = pygame.Surface((1, 1), pygame.SRCALPHA)
+        faded_pixel.fill((200, 200, 200, 128))
+        sprite._apply_damage_tint(faded_pixel)
+
+        self.assertGreater(faded_pixel.get_at((0, 0)).g, pixel.get_at((0, 0)).g)
+        self.assertEqual(faded_pixel.get_at((0, 0)).a, 128)
 
     def test_feet_anchor_stays_fixed_when_sprite_is_flipped(self):
         entity, sprite, _ = self.make_duelist()

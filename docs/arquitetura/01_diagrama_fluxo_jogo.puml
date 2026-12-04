@@ -1,0 +1,53 @@
+@startuml AutoMagicGameFlow
+title 01 - Fluxo geral do jogo
+
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F4F6FA
+  BorderColor #344563
+  ArrowColor #344563
+  FontColor #172B4D
+}
+
+[*] --> Menu : iniciar aplicação
+
+state "Menu principal\nMenuScene" as Menu
+state "Seleção da equipe\nTeamSelectionScene" as Selection
+state "Campanha\nBattleScene + StageManager" as Campaign {
+  [*] --> Combat
+
+  state "Combate automático\nsala atual" as Combat
+  state "Próximo encontro" as Transition
+  state "Pausa" as Pause
+  state "Vitória completa" as Victory
+  state "Derrota" as Defeat
+
+  Combat --> Transition : sala vencida\nhá outro encontro
+  Transition --> Combat : após 2 s
+  Combat --> Victory : campanha vencida
+  Combat --> Defeat : equipe derrotada
+  Combat --> Pause : Esc
+  Pause --> Combat : retomar
+}
+
+Menu --> Selection : Jogar
+Menu --> [*] : Sair / fechar janela
+Selection --> Menu : Voltar / Esc
+Selection --> Campaign : confirmar 2 personagens distintos
+
+Campaign --> Menu : saída confirmada
+Campaign --> Menu : após resultado\n(3 s)
+
+note right of Campaign
+  2 fases, 2 salas por fase.
+  Aliados mantêm vida entre salas.
+  Pausa congela a simulação.
+  Fechar a janela encerra de qualquer cena.
+end note
+
+legend bottom
+  Navegação: MenuScene, TeamSelectionScene e BattleScene
+  Progressão: StageManager
+  Código: src/scenes/ e src/stage_manager.py
+endlegend
+@enduml

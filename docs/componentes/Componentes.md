@@ -16,13 +16,13 @@ Os componentes são adicionados conforme a função da unidade:
 | Componente | Responsabilidade |
 | --- | --- |
 | `TargetingComponent` | Escolhe um adversário vivo conforme a preferência configurada (mais próximo, retaguarda ou menor proporção de vida) e controla o estado da unidade: andando, preparando o ataque, atacando ou morta. Quando há um alvo fora de alcance, indica a direção do movimento; quando não há alvo, usa a direção padrão. |
-| `TransformComponent` | Guarda a posição e as dimensões da unidade, além dos limites usados para calcular distâncias e posicionamento. |
+| `TransformComponent` | Guarda a posição e as dimensões da unidade, além de um retângulo usado para medir distância, posicionamento e detectar cliques sobre a unidade. Não resolve colisões entre corpos. |
 | `MovementComponent` | Desloca a unidade de acordo com sua velocidade e com a direção definida pelo componente de alvo. |
 | `HealthComponent` | Controla a vida atual e máxima, aplica dano e identifica quando a unidade morre. Após aplicar dano, publica `dano_recebido` com atacante, alvo e quantidade efetiva; a morte também gera `entidade_morta`. |
 | `CombatComponent` | Guarda dano, alcance e tempo de recarga. Determina quando a unidade está pronta para atacar, desde que tenha um alvo válido e esteja no alcance. |
 | `AreaAttackComponent` | Configura o raio e a proporção de dano secundário de ataques em área; é usado pelo Mage. |
-| `AnimationStateComponent` | Executa a FSM visual (`idle`, `move`, `attack`, `hurt`, `dead`), avança tempos por quadro, aplica regras de interrupção, emite o evento de combate do clip e controla o fade do corpo. |
-| `SpriteComponent` | Renderiza a unidade e os indicadores de nome, vida, recarga, dano e feedback. Lê o quadro, a orientação e a opacidade de `AnimationStateComponent`; não decide dano nem transições da FSM. |
+| `AnimationStateComponent` | Executa a FSM visual (`idle`, `move`, `attack`, `dead`), avança tempos por quadro, aplica regras de interrupção, emite o evento de combate do clip e controla o fade do corpo. |
+| `SpriteComponent` | Renderiza a unidade e os indicadores de nome, vida, recarga, dano e feedback. Lê o quadro, a orientação e a opacidade de `AnimationStateComponent`; aplica tint vermelho temporário ao receber dano sem alterar o clip ativo. |
 
 Os três aliados carregam os spritesheets e metadados próprios
 (`duelist_min`, `hunter_min`, `mage_min`). Todos compartilham a lógica da FSM,
@@ -44,8 +44,8 @@ desenhados com formas e cores e não usam a FSM visual dos aliados.
    `HealthComponent` do alvo atualiza a vida e publica `dano_recebido`; a morte,
    quando ocorre, publica também `entidade_morta`.
 5. O `AnimationStateComponent` mapeia o estado de alvo para locomoção e recebe
-   comandos de ataque/dano/morte. Regras compartilhadas controlam prioridade e
-   interrupções; o `SpriteComponent` apenas desenha o quadro que a FSM seleciona.
+   comandos de ataque/morte. Regras compartilhadas controlam prioridade e
+   interrupções; dano recebido produz tint visual sem transição na FSM.
 6. No quadro de evento do ataque, a FSM entrega o alvo travado à `BattleScene`,
    que aplica o dano. Duelist e Mage resolvem o ataque nesse evento; o Mage inicia
    o orbe no começo do clip e sincroniza o impacto elétrico ao evento. O evento
@@ -61,6 +61,16 @@ desenhados com formas e cores e não usam a FSM visual dos aliados.
 8. `BuffDeFuria` observa `entidade_morta` e aplica apenas a regra de combate.
    Publica `furia_aplicada`; a `BattleScene` converte esse resultado em texto
    flutuante. A regra não conhece a cena nem a interface.
+
+## Alcance e interação espacial
+
+O combate não usa um sistema geral de colisão ou resolução física. O
+`TargetingComponent` mede a distância horizontal borda a borda entre as unidades
+e compara o resultado com o alcance do `CombatComponent`. Ataques em área usam
+distância entre os centros dos alvos. Cliques de Rally e Critical usam
+`pygame.Rect.collidepoint` para identificar a unidade sob o cursor. Projéteis
+seguem uma trajetória visual e têm um instante de impacto calculado; não colidem
+com obstáculos nem com outros corpos.
 
 ## Composição e coordenação
 

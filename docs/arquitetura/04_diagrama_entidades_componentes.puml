@@ -1,0 +1,75 @@
+@startuml AutoMagicEntityComponents
+title 04 - Entidade e componentes
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F4F6FA
+  BorderColor #344563
+  ArrowColor #344563
+  FontColor #172B4D
+}
+hide empty members
+left to right direction
+
+class Entity {
+  name
+  team
+  add_component()
+  get_component()
+  update() / draw()
+}
+
+abstract class Component {
+  entity
+  update()
+  draw()
+}
+
+package "Dados" {
+  class TransformComponent
+  class HealthComponent
+}
+
+package "Comportamento" {
+  class MovementComponent
+  class CombatComponent
+  class TargetingComponent
+  class AreaAttackComponent
+}
+
+package "Apresentação" {
+  class SpriteComponent
+  class AnimationStateComponent
+}
+
+Component <|-- TransformComponent
+Component <|-- HealthComponent
+Component <|-- MovementComponent
+Component <|-- CombatComponent
+Component <|-- TargetingComponent
+Component <|-- AreaAttackComponent
+Component <|-- SpriteComponent
+Component <|-- AnimationStateComponent
+
+Entity *-- "0..*" Component : reúne
+
+note right of Entity
+  Aliados usam AnimationStateComponent.
+  Inimigos compartilham os componentes
+  de combate, mas desenham formas e
+  cores sem FSM visual.
+end note
+
+note bottom of AreaAttackComponent
+  Opcional: usado pelo Mage
+  para configurar dano em área.
+end note
+
+legend bottom
+  Entity e componentes: src/entity.py
+  Montagem de aliados: src/characters.py
+  Montagem de inimigos: src/stage_data.py
+  Os grupos são didáticos, não classes agregadoras do código.
+endlegend
+@enduml

@@ -35,7 +35,8 @@ entre encontros. Não há uma tela de preparação tática após a seleção.
   segundo para aplicar um bônus de dano de 25%. Há uma recarga global de cinco
   segundos entre Criticals.
 - Indicadores de vida, dano, recarga e estado, além de números flutuantes de dano e
-  feedback visual para ataque, dano e derrota.
+  feedback visual para ataque e derrota. Ao receber dano, aliados e inimigos
+  recebem um breve tint vermelho que desaparece sem interromper os clips ativos.
 - Duelist, Hunter e Mage usam spritesheets e metadados próprios para definir
   quadros, tempos, interrupções e âncora. Uma FSM visual compartilhada dispara
   ataques nos eventos dos clips; os três sprites são exibidos em escala 2×.
@@ -46,8 +47,8 @@ entre encontros. Não há uma tela de preparação tática após a seleção.
   atravessa o alvo. Inimigos seguem usando formas coloridas.
 - Os ataques dos aliados têm clips mais longos para melhorar a leitura visual:
   580 ms para Duelist e Mage, 620 ms para Hunter. Os quadros de movimento duram
-  140 ms, os de idle 380 ms e os de dano 350 ms; a morte permanece visível por
-  1200 ms antes de um fade de 600 ms. Cooldowns e janelas de reação continuam iguais.
+  140 ms e os de idle 380 ms; a morte permanece visível por 1200 ms antes de um
+  fade de 600 ms. Cooldowns e janelas de reação continuam iguais.
 - O ataque do Mage causa 12 de dano ao alvo principal e 6 aos inimigos a até
   135 px dele; somente o alvo principal pode receber Critical.
 - Cada sala tem três inimigos, combinando combatentes corpo a corpo e de longo
@@ -128,6 +129,16 @@ python -m unittest discover -s tests -v
 │           └── regras_animacao.json
 ├── docs/
 │   ├── arquitetura/
+│   │   ├── 01_diagrama_fluxo_jogo.puml
+│   │   ├── 02_diagrama_game_loop.puml
+│   │   ├── 03_diagrama_input_eventos.puml
+│   │   ├── 04_diagrama_entidades_componentes.puml
+│   │   ├── 05_diagrama_alcance_interacoes.puml
+│   │   ├── 06_diagrama_maquinas_estado.puml
+│   │   ├── 07_diagrama_fsm_animacao.puml
+│   │   ├── 08_diagrama_observer_eventbus.puml
+│   │   ├── 08b_diagrama_observer_eventbus_alternativo.puml
+│   │   ├── 09_diagrama_update_batalha.puml
 │   │   ├── diagrama_arquitetura.puml
 │   │   └── diagrama_fluxo_eventos.puml
 │   ├── componentes/
@@ -170,7 +181,17 @@ python -m unittest discover -s tests -v
 - [SGDD — Auto Magic](docs/sgdd/SGDD_Auto_Magic.md): visão e fluxo planejado do jogo.
 - [SDD — Auto Magic](docs/sdd/Auto_Magic_SDD.md): especificação incremental de seleção de equipe e evolução tática.
 - [Componentes do jogo](docs/componentes/Componentes.md): responsabilidades dos componentes e sua interação no combate.
-- [Diagrama UML de classes](docs/arquitetura/diagrama_arquitetura.puml): estrutura do jogo, cenas, entidades, componentes e progressão.
+- [01 — Fluxo geral do jogo](docs/arquitetura/01_diagrama_fluxo_jogo.puml): navegação entre cenas, campanha, pausa e resultados.
+- [02 — Game Loop](docs/arquitetura/02_diagrama_game_loop.puml): ordem de input, passos fixos de simulação, renderização e encerramento.
+- [03 — Input e eventos](docs/arquitetura/03_diagrama_input_eventos.puml): despacho de eventos da janela e tratamento por cena.
+- [04 — Entidades e componentes](docs/arquitetura/04_diagrama_entidades_componentes.puml): entidade como contêiner e papéis dos componentes.
+- [05 — Alcance e interações](docs/arquitetura/05_diagrama_alcance_interacoes.puml): alvo, distância, hit tests e efeitos especiais.
+- [06 — Máquinas de estado](docs/arquitetura/06_diagrama_maquinas_estado.puml): estados da unidade e da progressão da campanha.
+- [07 — FSM visual](docs/arquitetura/07_diagrama_fsm_animacao.puml): clips, eventos de ataque, morte e tint de dano.
+- [08 — Observer e EventBus](docs/arquitetura/08_diagrama_observer_eventbus.puml): publicação e reação a dano, morte e Fúria.
+- [08b — Observer e EventBus, alternativa didática](docs/arquitetura/08b_diagrama_observer_eventbus_alternativo.puml): visão simplificada em três grupos — emissor, barramento e observadores.
+- [09 — Update da batalha](docs/arquitetura/09_diagrama_update_batalha.puml): ordem de atualização da simulação, ataques e efeitos por passo fixo.
+- [Diagrama UML de classes](docs/arquitetura/diagrama_arquitetura.puml): visão estrutural de cenas, entidades, componentes e progressão.
 - [Diagrama UML de eventos](docs/arquitetura/diagrama_fluxo_eventos.puml): sequência do dano, eventos Observer e reações manuais.
 - [Entidades do jogo](docs/entidades/Entidades.md): perfis, comportamento e inimigos do MVP.
 - [Apresentação das entidades](docs/entidades/Apresentacao_Entidades_Auto_Magic.pdf): material visual de apoio; consulte `Entidades.md` para o estado atual.
@@ -197,6 +218,10 @@ python -m unittest discover -s tests -v
 - Cada cena implementa `handle_event`, `update`, `draw` e `cleanup`. Entrada muda
   intenções, `update` avança a simulação e `draw` apenas apresenta o estado atual.
   `cleanup` encerra inscrições e recursos antes da troca de cena ou do shutdown.
+- As interações espaciais não usam um sistema geral de colisão: o combate mede
+  alcance horizontal entre unidades, ataques em área comparam centros e cliques
+  usam hit tests retangulares. Projéteis têm trajetórias e impactos programados,
+  sem colisão com obstáculos.
 - As unidades usam composição de componentes (Entity-Component), adequada à escala
   atual do jogo, sem impor uma ECS data-oriented com armazenamento em arrays ou
   scheduler geral. `Entity` coordena ciclo de vida de componentes; componentes

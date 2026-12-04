@@ -1,0 +1,50 @@
+@startuml AutoMagicRangeAndInteraction
+title 05 - Alcance e interações espaciais
+
+skinparam shadowing false
+skinparam rectangle {
+  BackgroundColor #F4F6FA
+  BorderColor #344563
+  FontColor #172B4D
+}
+left to right direction
+
+rectangle "ALVO\nTargetingComponent\nescolhe um adversário vivo" as Target
+rectangle "DISTÂNCIA\nhorizontal, borda a borda" as Distance
+rectangle "FORA DO ALCANCE\nunidade se move" as Move
+rectangle "NO ALCANCE\npara e prepara o ataque" as Prepare
+rectangle "COOLDOWN PRONTO\nataque começa" as Attack
+
+Target --> Distance
+Distance --> Move : distância > alcance
+Distance --> Prepare : distância <= alcance
+Prepare --> Attack : cooldown concluído
+
+rectangle "CLIQUE DO JOGADOR" as Click
+rectangle "HIT TEST\npygame.Rect.collidepoint" as HitTest
+rectangle "RALLY\naliado ferido" as Rally
+rectangle "CRITICAL\ninimigo atingido" as Critical
+
+Click --> HitTest
+HitTest --> Rally : aliado elegível
+HitTest --> Critical : inimigo elegível
+
+note bottom of Attack
+  O Mage também mede a distância
+  entre centros para dano em área.
+  A flecha do Hunter usa trajetória
+  e tempo de voo para o impacto.
+end note
+
+note bottom of HitTest
+  Não existe colisão física geral:
+  o retângulo é usado para verificar
+  se o clique atingiu uma unidade.
+end note
+
+legend bottom
+  Alvo e alcance: src/entity.py
+  Cliques: src/scenes/battle_scene.py
+  Efeitos: src/effects.py
+endlegend
+@enduml
