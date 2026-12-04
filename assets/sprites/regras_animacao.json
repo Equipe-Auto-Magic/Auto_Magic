@@ -1,0 +1,59 @@
+{
+ "versao": 2,
+ "status": "Valores iniciais SUGERIDOS (nada aqui e decisao final); iguais para os tres personagens.",
+ "loop": {
+  "idle": true,
+  "move": true,
+  "attack": false,
+  "hurt": false,
+  "dead": false
+ },
+ "escolha_do_proximo_clip_prioridade": [
+  "dead",
+  "hurt",
+  "attack",
+  "move",
+  "idle"
+ ],
+ "observacao_prioridade": "A prioridade so decide qual clip tocar quando varias condicoes sao verdadeiras; quem pode cancelar um clip em andamento esta em interrupcoes.",
+ "transicoes": {
+  "idle_para_move": "imediata",
+  "move_para_idle": "imediata ao entrar em alcance"
+ },
+ "interrupcoes": {
+  "idle": [
+   "mover",
+   "dano",
+   "ataque",
+   "morte"
+  ],
+  "move": [
+   "parar",
+   "dano",
+   "ataque",
+   "morte"
+  ],
+  "attack": {
+   "morte": true,
+   "dano": "somente antes do quadro de evento (antecipacao); depois do evento o ataque termina"
+  },
+  "hurt": {
+   "morte": true,
+   "novo_dano": "aplica o dano mas nao reinicia o clip"
+  },
+  "dead": []
+ },
+ "ao_terminar": {
+  "attack": "move ou idle, conforme o alvo esteja fora ou dentro do alcance",
+  "hurt": "volta ao estado anterior se ainda valido; senao idle",
+  "dead": "permanece"
+ },
+ "dano_no_ataque": "aplicado no quadro de evento (corpo a corpo: impacto; hunter: disparo, com dano quando o projetil acerta)",
+ "recarga": "contada desde o inicio do ataque; independente da duracao do clip; nunca menor que duracao_total_ms",
+ "corpo_apos_morte": {
+  "politica": "fade",
+  "manter_ms": 1000,
+  "fade_ms": 500
+ },
+ "flip": "time da esquerda sem flip; time da direita com flip horizontal"
+}

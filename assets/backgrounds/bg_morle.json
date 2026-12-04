@@ -1,0 +1,157 @@
+{
+ "versao": 4,
+ "nome": "Morle Backwoods",
+ "atlas": "bg_morle.png",
+ "atlas_tamanho": [
+  512,
+  254
+ ],
+ "resolucao_logica": [
+  320,
+  240
+ ],
+ "cor_fundo": [
+  8,
+  8,
+  8
+ ],
+ "linha_do_chao_y": 212,
+ "escala_exibicao": null,
+ "camadas": [
+  {
+   "numero": 6,
+   "nome": "fundo_luz",
+   "origem": [
+    256,
+    0,
+    256,
+    128
+   ],
+   "y": 8,
+   "parallax": 0.5,
+   "repetir_x": true,
+   "ativa": true,
+   "obs": "Mais ao fundo. Aparece pelos buracos do 5 (mesmo plano)."
+  },
+  {
+   "numero": 5,
+   "nome": "arvores_grandes",
+   "origem": [
+    0,
+    120,
+    256,
+    134
+   ],
+   "y": 0,
+   "parallax": 0.5,
+   "repetir_x": true,
+   "ativa": true,
+   "obs": "Metade de cima da tela, no mesmo plano do 6."
+  },
+  {
+   "numero": 4,
+   "nome": "rio_reflexo",
+   "origem": [
+    0,
+    64,
+    256,
+    56
+   ],
+   "y": 134,
+   "parallax": 0.5,
+   "repetir_x": true,
+   "ativa": true,
+   "obs": "Reflexo do 5 no rio: logo abaixo dele, sem espelhar, com os troncos alinhados. Mesmo x e parallax do 5."
+  },
+  {
+   "numero": "2,3",
+   "nome": "margem_tras",
+   "y": 160,
+   "parallax": 0.8,
+   "repetir_x": true,
+   "ativa": true,
+   "ladrilhos": {
+    "1": [
+     0,
+     0,
+     64,
+     64
+    ],
+    "2": [
+     64,
+     0,
+     64,
+     64
+    ],
+    "3": [
+     128,
+     0,
+     64,
+     64
+    ]
+   },
+   "sequencia": [
+    {
+     "n": 2
+    },
+    {
+     "n": 3
+    },
+    {
+     "n": 3,
+     "espelhar": true
+    },
+    {
+     "n": 2,
+     "espelhar": true
+    }
+   ],
+   "obs": "Faixa de folhagem atras da margem da frente, um pouco mais acima. Os espelhados fazem a faixa de 256 px emendar sem costura."
+  },
+  {
+   "numero": 1,
+   "nome": "margem_frente",
+   "y": 176,
+   "parallax": 1.0,
+   "repetir_x": true,
+   "ativa": true,
+   "ladrilhos": {
+    "1": [
+     0,
+     0,
+     64,
+     64
+    ],
+    "2": [
+     64,
+     0,
+     64,
+     64
+    ],
+    "3": [
+     128,
+     0,
+     64,
+     64
+    ]
+   },
+   "sequencia": [
+    {
+     "n": 1
+    },
+    {
+     "n": 1
+    },
+    {
+     "n": 1
+    },
+    {
+     "n": 1
+    }
+   ],
+   "obs": "Na frente, na parte mais baixa da tela. A parte transparente do topo deixa ver a margem_tras."
+  }
+ ],
+ "nota": "Desenhe tudo numa superficie de resolucao_logica (320x240, como o PS1) e amplie por fator inteiro com vizinho mais proximo (x3 = 960x720). Camadas de tras para frente. parallax: 0 = parada; 1 = anda junto com o chao. Nas camadas com ladrilhos, sequencia lista os ladrilhos de 64x64 (n = numero da imagem numerada; espelhar = flip horizontal) que se repetem em ordem. Os personagens ficam com ancora_pes em (x, linha_do_chao_y).",
+ "creditos": "Imagens de Tales of Eternia / Tales of Destiny II (PlayStation), (c) Namco / Bandai Namco. Uso exclusivamente academico, como placeholder; sem fins comerciais."
+}

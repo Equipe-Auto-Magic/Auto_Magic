@@ -1,0 +1,133 @@
+{
+ "versao": 4,
+ "nome": "Forest of Temptation",
+ "atlas": "bg_forest.png",
+ "atlas_tamanho": [
+  512,
+  248
+ ],
+ "resolucao_logica": [
+  320,
+  240
+ ],
+ "cor_fundo": [
+  8,
+  16,
+  8
+ ],
+ "linha_do_chao_y": 212,
+ "escala_exibicao": null,
+ "camadas": [
+  {
+   "numero": 1,
+   "nome": "fundo_floresta",
+   "origem": [
+    0,
+    0,
+    256,
+    120
+   ],
+   "y": 0,
+   "parallax": 0.1,
+   "repetir_x": true,
+   "ativa": true,
+   "obs": "Mais ao fundo. So a parte de cima aparece: o topo preto do 3 cobre o resto."
+  },
+  {
+   "numero": 3,
+   "nome": "linha_arvores",
+   "origem": [
+    0,
+    184,
+    256,
+    64
+   ],
+   "y": 76,
+   "parallax": 0.3,
+   "repetir_x": true,
+   "ativa": true,
+   "obs": "O topo preto esconde a parte de baixo do 1; a base e coberta pelo 5."
+  },
+  {
+   "numero": 2,
+   "nome": "copas_silhueta",
+   "origem": [
+    0,
+    120,
+    256,
+    64
+   ],
+   "y": 76,
+   "parallax": 0.4,
+   "repetir_x": true,
+   "ativa": false,
+   "obs": "OPCIONAL (desligada). Silhueta de arbustos entre o 3 e o 5. Ligue com ativa=true para testar."
+  },
+  {
+   "numero": 5,
+   "nome": "horizonte_troncos",
+   "y": 105,
+   "parallax": 0.6,
+   "repetir_x": true,
+   "ativa": true,
+   "ladrilhos": {
+    "4": [
+     256,
+     0,
+     256,
+     56
+    ],
+    "5": [
+     256,
+     64,
+     256,
+     56
+    ]
+   },
+   "sequencia": [
+    {
+     "n": 5
+    },
+    {
+     "n": 5
+    },
+    {
+     "n": 5,
+     "espelhar": true
+    }
+   ],
+   "sequencias_alternativas": {
+    "com_4": [
+     {
+      "n": 5
+     },
+     {
+      "n": 4
+     },
+     {
+      "n": 5,
+      "espelhar": true
+     }
+    ]
+   },
+   "obs": "Faixa de grama com tronco: dois 5 lado a lado e um espelhado (768 px, emenda sem costura). O 4 e opcional: a alternativa com_4 troca o do meio por ele."
+  },
+  {
+   "numero": 6,
+   "nome": "chao",
+   "origem": [
+    384,
+    121,
+    128,
+    79
+   ],
+   "y": 161,
+   "parallax": 1.0,
+   "repetir_x": true,
+   "ativa": true,
+   "obs": "Chao opaco onde os personagens lutam (128 px, repete sem costura). Cobre o resto da tela ate embaixo."
+  }
+ ],
+ "nota": "Desenhe tudo numa superficie de resolucao_logica (320x240, como o PS1; a mesma do Morle) e amplie por fator inteiro com vizinho mais proximo (x3 = 960x720). Camadas de tras para frente. parallax: 0 = parada; 1 = anda junto com o chao. Nas camadas com ladrilhos, sequencia lista as pecas (n = numero da imagem numerada; espelhar = flip horizontal) que se repetem em ordem. Os personagens ficam com ancora_pes em (x, linha_do_chao_y).",
+ "creditos": "Imagens de Tales of Eternia / Tales of Destiny II (PlayStation), (c) Namco / Bandai Namco. Uso exclusivamente academico, como placeholder; sem fins comerciais."
+}
